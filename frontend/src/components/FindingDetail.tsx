@@ -90,7 +90,7 @@ export default function FindingDetail({
           },
           {
             key: 'evidence',
-            label: '代码证据',
+            label: '证据片段',
             children: (
               <EvidenceBlock
                 evidence={finding.evidence}
@@ -113,14 +113,14 @@ export default function FindingDetail({
                     <Button
                       type="dashed"
                       icon={<ToolOutlined />}
-                      disabled={!repairContext}
+                      disabled={!repairContext || finding.line_start === null}
                       onClick={() => onGenerateRepair(finding)}
                     >
                       生成候选补丁
                     </Button>
                     <Typography.Text type="secondary">
                       {repairContext
-                        ? repairHint
+                        ? (finding.line_start === null ? '该发现没有可靠行号，无法生成替换片段。' : repairHint)
                         : (repairUnavailableReason ?? '当前上下文无法生成候选补丁。')}
                     </Typography.Text>
                   </>

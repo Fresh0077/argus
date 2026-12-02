@@ -13,7 +13,7 @@ export type FindingSource = 'static_rule' | 'heuristic' | 'semgrep' | 'llm';
 export type ScanStatus = 'completed' | 'partial' | 'failed';
 
 /**
- * 分析器名称。当前扫描只会产生前三个；``clue_extraction`` / ``rules`` /
+ * 分析器名称。当前扫描只产生 language_detection、feature_extraction 和 llm；``clue_extraction`` / ``rules`` /
  * ``semgrep`` 仅为读取旧历史记录保留。
  */
 export type AnalyzerName =
@@ -95,7 +95,15 @@ export interface FeatureExtractionResult {
   notes: string[];
 }
 
+export interface ModelInputCoverage {
+  total_lines: number;
+  included_lines: number;
+  last_line_chars: number | null;
+}
+
 export interface ScanResponse {
+  llm_input: ModelInputCoverage | null;
+  history_status: 'saved' | 'disabled' | 'failed' | null;
   scan_id: string;
   status: ScanStatus;
   /** 无法识别时为 null，界面显示“未识别语言”。 */

@@ -10,9 +10,11 @@ from collections import Counter
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
-from app.schemas.enums import FindingSource, Severity
+from app.analyzers.extractor import extract_features
+from app.analyzers.llm.detector import LlmOutcome
+from app.schemas.enums import AnalyzerState, FindingSource, Severity
 from app.schemas.finding import Finding
 from scripts.argus_eval.manifest import (
     EVALUATED_TYPES,
@@ -29,6 +31,7 @@ from scripts.argus_eval.matching import (
     aggregate_by_type,
     evaluate_sample,
 )
+from scripts.argus_eval import runner
 from scripts.argus_eval.runner import run_llm
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -257,7 +260,8 @@ def test_metrics_are_none_when_denominator_is_zero() -> None:
     only_false_positive = Counts(false_positives=1)
     assert only_false_positive.precision == 0.0
     assert only_false_positive.recall is None
-    assert only_false_positive.f1 is None
+    assert only_false_positive.f1 == 0.0
+    assert Counts(false_positives=1, false_negatives=1).f1 == 0.0
 
     perfect = Counts(true_positives=5)
     assert perfect.precision == 1.0
@@ -300,3 +304,19 @@ def test_llm_can_be_disabled_without_calling_it() -> None:
     llm = run_llm(samples, manifest.line_tolerance, enabled=False)
     assert llm.state == "disabled"
     assert llm.outcomes == {}
+
+
+def test_evaluation_passes_production_features_to_detector(monkeypatch: pytest.MonkeyPatch) -> None:
+    samples = load_samples(SAMPLES_DIR, load_manifest(SAMPLES_DIR / "manifest.json"))[:1]
+    sample = samples[0]
+    expected = extract_features(sample.source_code, filename=sample.spec.path, declared_language=sample.language)
+    monkeypatch.setattr(runner.settings, "llm_enabled", True)
+    monkeypatch.setattr(runner.settings, "llm_model", "fake")
+    monkeypatch.setattr(runner.settings, "llm_api_key", SecretStr("test"))
+    monkeypatch.setattr(runner.settings, "llm_base_url", "https://llm.test")
+    def detector(source, language, *, features, timeout_seconds):
+        assert source == sample.source_code and language == expected.language
+        assert features == expected
+        return LlmOutcome(state=AnalyzerState.SUCCESS)
+    monkeypatch.setattr(runner, "detect_llm_findings", detector)
+    assert run_llm(samples, 2, enabled=True).evaluated_count == 1

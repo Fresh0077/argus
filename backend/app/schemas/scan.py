@@ -11,11 +11,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Sequence
+from typing import Annotated, Literal, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.core.config import settings
+from app.core.source_text import validate_text_content
 from app.schemas.enums import AnalyzerName, AnalyzerState, FindingSource, ScanStatus, Severity
 from app.schemas.features import FeatureExtractionResult
 from app.schemas.finding import Finding
@@ -61,7 +62,7 @@ def validate_source_code(value: str) -> str:
     if len(value) > limit:
         raise ValueError(f"source_code 长度 {len(value)} 超过上限 {limit} 个字符")
 
-    return value
+    return validate_text_content(value)
 
 
 def validate_display_filename(value: str | None) -> str | None:
@@ -286,6 +287,18 @@ class ScanSummary(BaseModel):
         )
 
 
+class ModelInputCoverage(BaseModel):
+    """带行号的原文实际覆盖范围；字符数指 Unicode 码点。"""
+
+    total_lines: int = Field(ge=0)
+    included_lines: int = Field(ge=0)
+    last_line_chars: int | None = Field(default=None, ge=0)
+
+    @property
+    def truncated(self) -> bool:
+        return self.included_lines < self.total_lines or self.last_line_chars is not None
+
+
 class ScanResponse(BaseModel):
     """扫描结果响应。
 
@@ -331,3 +344,5 @@ class ScanResponse(BaseModel):
 
     #: 定位声明，默认使用 ``DEFAULT_DISCLAIMER``。
     disclaimer: str = DEFAULT_DISCLAIMER
+    llm_input: ModelInputCoverage | None = None
+    history_status: Literal["saved", "disabled", "failed"] | None = None

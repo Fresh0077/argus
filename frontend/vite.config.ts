@@ -5,6 +5,16 @@ import react from '@vitejs/plugin-react';
 // 不必依赖 CORS。生产部署时由反向代理承担同样的转发职责。
 export default defineConfig({
   plugins: [react()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
+          if (/\/node_modules\/antd\/es\/(select|upload)\//.test(id)) return 'input-controls';
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     proxy: {

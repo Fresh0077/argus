@@ -3,7 +3,7 @@ import type { DescriptionsProps } from 'antd';
 import { scanStatusMeta } from '../constants/labels';
 import type { ScanResponse } from '../types/scan';
 import type { RequestedAnalyzers } from '../types/ui';
-import { formatDuration } from '../utils/format';
+import { formatDuration, formatModelCoverage } from '../utils/format';
 import AnalyzerNotices from './AnalyzerNotices';
 import AnalyzerStatusList from './AnalyzerStatusList';
 
@@ -51,6 +51,8 @@ export default function ScanOverview({
           {result.scan_id}
         </Typography.Text>
       </div>
+      {result.llm_input ? <Typography.Text>本次模型输入范围：{formatModelCoverage(result.llm_input)}</Typography.Text> : null}
+      {!requested.llm && result.features ? <Typography.Text>本次仅完成本地特征提取。语言依据、代码统计和导入列表见“代码特征”。</Typography.Text> : null}
       <AnalyzerStatusList statuses={result.analyzer_status} />
       <AnalyzerNotices statuses={result.analyzer_status} requested={requested} />
       {hasEncodingConversion && result.source_encoding ? (

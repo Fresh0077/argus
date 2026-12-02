@@ -1,3 +1,4 @@
+import type { ModelInputCoverage } from '../types/scan';
 /** 纯格式化函数：只影响展示，不推导任何扫描结论。 */
 
 /** 行号缺失时显示“未能可靠定位”，绝不显示 0 或编造行号。 */
@@ -38,4 +39,12 @@ export function formatDateTime(value: string): string {
     return value;
   }
   return date.toLocaleString('zh-CN', { hour12: false });
+}
+
+export function formatModelCoverage(coverage: ModelInputCoverage): string {
+  const { included_lines: included, total_lines: total, last_line_chars: chars } = coverage;
+  const range = included === total && chars === null
+    ? `全部 ${total} 行`
+    : `前 ${included} 行，共 ${total} 行`;
+  return chars === null ? range : `${range}，第 ${included} 行仅含前 ${chars} 个字符`;
 }

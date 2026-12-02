@@ -13,8 +13,8 @@
 ### 能做什么
 
 - 解析一段原始 HTTP/1.x 请求报文，展示方法、路径、协议、头部、参数与 body 摘要；
-- 对报文中的凭证与个人信息做**发送前脱敏**，并给出脱敏预览；
-- 脱敏预览**可手动编辑**；确认后把编辑后的文本原样发送给 LLM 做语义审计；
+- 对已识别的凭证和敏感字段做**发送前脱敏**，并给出脱敏预览；
+- 可编辑脱敏预览，确认后以选定文本为准，按输入上限发送带行号的报文片段。
 - 所有发现都带真实报文行号、脱敏证据、来源与置信度。
 
 ### 不能做什么
@@ -52,7 +52,8 @@
 | Cookie | 请求中的 Cookie 值全部替换，只保留名称；Set-Cookie 保留 `Path`/`HttpOnly`/`SameSite` 等属性 |
 | URL 查询参数 | 参数名命中 `password`、`token`、`secret`、`session`、`api_key`、`csrf` 等，或值呈已知令牌形态 |
 | URL 用户信息 | `http://user:pass@host` → `http://<REDACTED>@host` |
-| JSON / 表单 body | 敏感字段名的值替换；已知令牌形态即使出现在普通字段也替换 |
+| JSON / 表单 body | 按字段名处理敏感值。JSON 的转义键、跨行值、重复键和容器按完整值遮盖，保留原行位置。畸形 JSON 保守遮盖整个正文 |
+| Content-Type | 自动预览保留媒体类型，移除分号后的参数。摘要与模型元数据只包含规范化媒体类型 |
 | 普通文本 | JWT、`sk-`、`AKIA`、GitHub token、`Bearer`/`Basic` 凭证 |
 
 已知令牌形态只收高置信度模式，避免把普通 base64 或代码片段误删；
@@ -70,8 +71,9 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
         ↓ 服务端核对指纹后，以 redacted_request 为准调用 LLM
 ```
 
+- 自动占位符可能使预览比输入更长。确认稿的长度上限取配置上限与本次自动预览长度的较大值。
 - 预览文本可编辑。编辑后前端重新计算 SHA-256，作为新的 `preview_fingerprint`；
-- 正式审计时如果提供 `redacted_request`，服务端**以它为准**，不会再对原始报文重新脱敏；
+- 未编辑时沿用服务端指纹，省略 `redacted_request`。服务端重新脱敏原文得到基线，编辑稿与基线按字符比较。
 - 正式审计时 `confirm_send` 不为 `true` → `422 request_confirmation_required`；
 - 指纹与提交的文本不一致 → `409 request_preview_outdated`；
 - 预览模式不会发起模型请求，也不会产生审计发现；正式审计必须确认预览。
@@ -121,16 +123,17 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
   - `http_request_llm`：`success` / `skipped` / `unavailable` / `failed`，非成功必须带原因。
 - 只有 LLM `success` 时整体 `status=completed`；预览、未启用、未配置或失败时均为 `partial`。
 - `findings` 全部来自 LLM，按严重程度、行号与类别排序；同一类别同一行在 LLM 解析阶段去重。
-- `edited=true` 表示用户手动编辑过预览：`redacted_request` 是编辑后的文本，
-  `redaction.redacted_count` 为 0（服务端没有再次脱敏）。
+- `redaction` 在两阶段都记录**自动基线**的替换计数和类别，手动删除或新增的内容不计入其中。`edited` 表示确认稿与基线存在差异。
+- `parsed`、提示词中的方法和正文摘要都来自所选文本。`redacted_request` 保留全文。`llm_input` 记录准备提交的 `total_lines`、`included_lines` 及可选的 `last_line_chars`。首行在字符处截断时，只允许使用可见前缀作证据。
+- `llm_invoked` 表示已经尝试调用模型客户端。网络错误时仍为 `true`，能否取得有效结果见分析器 `state`。
 - 没有本地结果可以兜底；LLM 失败时返回空发现 + 失败原因，而不是旧结果或猜测结果。
 
 ## 8. 隐私与安全
 
 - 原始报文**不写入**扫描历史、SQLite、日志、报告或 Git。
 - 不重放请求、不向目标发起网络请求、不执行 body 中的任何内容。
-- LLM 只收到确认后的文本；调用前必须确认预览，指纹绑定防止确认后替换内容。
-- 预览允许手动编辑，**编辑后的内容会原样发送**。用户需要自行确认没有把真实凭证
+- 指纹是确认文本的 UTF-8 SHA-256。校验用于发现内容与摘要不一致，无法证明用户实际查看过预览或认证提交者。
+- 预览允许手动编辑，**确认稿按输入上限发送**。用户需要自行确认没有把真实凭证
   重新写回预览；服务端不会对 `redacted_request` 再次脱敏。
 - 错误响应只含固定中文说明，不回显原始报文、密钥或内部路径。
 - 该接口与扫描/修复/删除历史一样校验浏览器 `Origin`，阻止跨站触发。
@@ -138,35 +141,51 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
 
 ## 9. 真实响应示例
 
-以下为一次 `preview_only=true` 的实际响应（部分字段省略）：
+下面是本地 TestClient 对 `GET /example?token=demo HTTP/1.1` 的预览响应。
 
 ```json
 {
-  "audit_id": "dededc4ac8d15846",
+  "audit_id": "571b59d099153e60",
   "status": "partial",
   "preview_only": true,
+  "edited": false,
   "parsed": {
-    "method": "POST",
-    "target": "/login?next=/home&token=<REDACTED>",
-    "path": "/login",
+    "method": "GET",
+    "target": "/example?token=<REDACTED>",
+    "path": "/example",
     "http_version": "HTTP/1.1",
     "scheme": null,
-    "header_count": 4,
-    "parameter_count": 4,
-    "cookie_count": 2,
+    "header_count": 1,
+    "headers": [
+      {
+        "name": "Host",
+        "line": 2
+      }
+    ],
+    "parameter_count": 1,
+    "parameters": [
+      {
+        "name": "token",
+        "location": "query",
+        "line": 1
+      }
+    ],
+    "cookie_count": 0,
     "body": {
-      "kind": "json",
-      "content_type": "application/json",
-      "length": 41,
-      "line_start": 7
+      "kind": "none",
+      "content_type": null,
+      "length": 0,
+      "line_start": null
     },
-    "line_count": 7
+    "line_count": 3
   },
-  "redacted_request": "POST /login?next=/home&token=<REDACTED> HTTP/1.1\nHost: example.com\nAuthorization: Bearer <REDACTED>\nCookie: session=<REDACTED>; theme=<REDACTED>\nContent-Type: application/json\n\n{\"username\":\"alice\",\"password\":\"<REDACTED>\"}",
-  "preview_fingerprint": "b0bbee7ba9c333e1158db7e3f3312cbee377a592361a7c7b483c02f36b73b6d1",
+  "redacted_request": "GET /example?token=<REDACTED> HTTP/1.1\nHost: example.test\n\n",
+  "preview_fingerprint": "671b225dfc79b467fc25c2f2da4ee4a538c5ee0fe822a8a8b1ff84b48747937a",
   "redaction": {
-    "redacted_count": 5,
-    "categories": ["body:password", "header:authorization", "header:cookie", "query:token"]
+    "redacted_count": 1,
+    "categories": [
+      "query:token"
+    ]
   },
   "findings": [],
   "summary": {
@@ -181,15 +200,25 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
     "source_counts": {}
   },
   "analyzer_status": [
-    {"name": "http_request_parse", "state": "success", "findings_count": 0},
+    {
+      "name": "http_request_parse",
+      "state": "success",
+      "reason": null,
+      "duration_ms": 0,
+      "findings_count": 0
+    },
     {
       "name": "http_request_llm",
       "state": "skipped",
       "reason": "预览模式：未调用 LLM。预览阶段只解析与脱敏，不产生审计发现。",
+      "duration_ms": null,
       "findings_count": 0
     }
   ],
-  "llm_invoked": false
+  "duration_ms": 0,
+  "llm_invoked": false,
+  "llm_input": null,
+  "disclaimer": "请求包审计只分析报文文本本身，不会重放请求或访问目标。它能发现敏感信息位置、明文传输、Content-Type 不一致等风险信号，但不能确认服务端是否存在 SQL 注入、XSS、越权等漏洞——这些必须结合服务端代码、响应与人工复核。未发现风险不代表该请求安全。启用 LLM 时，脱敏后的报文会发送到所配置的第三方模型服务商。"
 }
 ```
 

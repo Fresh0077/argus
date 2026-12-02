@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from app.analyzers.extractor import extract_features
 from app.analyzers.llm.detector import detect_llm_findings
 from app.core.config import settings
 from app.llm.client import missing_settings
@@ -31,7 +32,6 @@ class AnalyzerRun:
     state: str
     reason: str | None = None
     outcomes: dict[str, SampleOutcome] = field(default_factory=dict)
-    findings_by_sample: dict[str, list[Finding]] = field(default_factory=dict)
     #: 未进入指标分母的样例 → 原因。
     not_evaluated: dict[str, str] = field(default_factory=dict)
     #: 发现的、但不属于五类评估范围的条目数量。
@@ -106,9 +106,11 @@ def run_llm(
     for index, sample in enumerate(samples, start=1):
         if progress is not None:
             progress(f"LLM {index}/{len(samples)}：{sample.id}")
+        features = extract_features(sample.source_code, filename=sample.spec.path, declared_language=sample.language)
         outcome = detect_llm_findings(
             sample.source_code,
-            sample.language,
+            features.language,
+            features=features,
             timeout_seconds=settings.llm_timeout_seconds,
         )
         if outcome.state is not AnalyzerState.SUCCESS:
@@ -118,7 +120,6 @@ def run_llm(
             continue
         scoped, outside = _split_scope(outcome.findings)
         run.out_of_scope += outside
-        run.findings_by_sample[sample.id] = scoped
         run.outcomes[sample.id] = _outcome_for(sample, scoped, tolerance)
 
     if not run.outcomes:

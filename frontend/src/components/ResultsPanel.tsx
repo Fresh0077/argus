@@ -3,7 +3,9 @@ import type { RepairContext } from '../types/repair';
 import type { ScanResponse } from '../types/scan';
 import type { RequestedAnalyzers, ScanErrorInfo } from '../types/ui';
 import ReportExportButtons from './ReportExportButtons';
-import ScanResultView from './ScanResultView';
+import { lazy, Suspense } from 'react';
+
+const ScanResultView = lazy(() => import('./ScanResultView'));
 
 interface ResultsPanelProps {
   result: ScanResponse | null;
@@ -30,8 +32,17 @@ export default function ResultsPanel({
       className="panel-card"
       title="扫描结果"
       aria-busy={loading}
-      extra={result ? <ReportExportButtons scanId={result.scan_id} /> : null}
+      extra={result?.history_status === 'saved' ? <ReportExportButtons scanId={result.scan_id} /> : null}
     >
+      {result?.history_status === 'failed' || result?.history_status === 'disabled' ? (
+        <Alert
+          showIcon
+          type={result.history_status === 'failed' ? 'warning' : 'info'}
+          message={result.history_status === 'failed'
+            ? '本次结果未能保存，无法导出报告。'
+            : '历史保存已关闭，本次结果仅在当前页面可用。'}
+        />
+      ) : null}
       {loading ? (
         <div className="results-loading" role="status" aria-live="polite">
           <Spin size="large" />
@@ -66,13 +77,15 @@ export default function ResultsPanel({
           }
         />
       ) : result ? (
-        <ScanResultView
-          key={result.scan_id}
-          result={result}
-          requested={requestedAnalyzers}
-          repairContext={repairContext}
-          repairUnavailableReason={repairUnavailableReason}
-        />
+        <Suspense fallback={<Spin aria-label="正在加载扫描结果" />}>
+          <ScanResultView
+            key={result.scan_id}
+            result={result}
+            requested={requestedAnalyzers}
+            repairContext={repairContext}
+            repairUnavailableReason={repairUnavailableReason}
+          />
+        </Suspense>
       ) : (
         <div className="results-empty">
           <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未执行扫描" />

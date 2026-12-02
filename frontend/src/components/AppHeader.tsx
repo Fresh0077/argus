@@ -1,20 +1,23 @@
 import {
   CheckCircleOutlined,
   CloseCircleOutlined,
+  HistoryOutlined,
   SyncOutlined,
 } from '@ant-design/icons';
-import { Space, Tag, Tooltip } from 'antd';
-import { useEffect, useState } from 'react';
+import { Button, Space, Spin, Tag, Tooltip } from 'antd';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import logoMark from '../assets/logo-mark.png';
 import { ApiError, checkHealth } from '../services/apiClient';
 import type { HealthResponse } from '../types/scan';
-import HistoryDrawer from './HistoryDrawer';
+const HistoryDrawer = lazy(() => import('./HistoryDrawer'));
 
 type ServiceState = 'checking' | 'online' | 'offline';
 
 /** 顶部品牌栏。服务状态来自后端健康检查，不伪造在线状态。 */
 export default function AppHeader() {
   const [serviceState, setServiceState] = useState<ServiceState>('checking');
+  // null 表示还未打开过，首次点击时才下载历史视图。
+  const [historyOpen, setHistoryOpen] = useState<boolean | null>(null);
   const [health, setHealth] = useState<HealthResponse | null>(null);
 
   useEffect(() => {
@@ -70,7 +73,14 @@ export default function AppHeader() {
           </div>
         </div>
         <Space className="app-header__actions" size={12} wrap>
-          <HistoryDrawer />
+          <Button ghost icon={<HistoryOutlined />} onClick={() => setHistoryOpen(true)}>
+            扫描历史
+          </Button>
+          {historyOpen !== null && (
+            <Suspense fallback={<Spin size="small" aria-label="正在加载历史视图" />}>
+              <HistoryDrawer open={historyOpen} onClose={() => setHistoryOpen(false)} />
+            </Suspense>
+          )}
           <Tooltip title={statusView.tooltip}>
             <Tag className="app-header__status" icon={statusView.icon}>
               {statusView.label}

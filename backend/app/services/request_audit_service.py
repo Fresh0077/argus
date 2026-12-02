@@ -16,14 +16,13 @@ from __future__ import annotations
 import hashlib
 import secrets
 import time
-from urllib.parse import urlsplit
 
 from app.analyzers.http_request.detector import (
     RequestLlmOutcome,
     detect_request_llm_findings,
 )
-from app.analyzers.http_request.parser import RawHttpRequest, parse_http_request
-from app.analyzers.http_request.redaction import RedactionResult, redact_http_request
+from app.analyzers.http_request.parser import MAX_TARGET_LENGTH, RawHttpRequest, parse_http_request
+from app.analyzers.http_request.redaction import redact_http_request
 from app.analyzers.line_index import LineIndex
 from app.core.config import settings
 from app.schemas.enums import SEVERITY_RANK, AnalyzerState, RequestAnalyzerName
@@ -63,26 +62,17 @@ def audit_http_request(payload: RequestAuditRequest) -> RequestAuditResponse:
     """
     start = time.perf_counter()
 
-    edited = payload.redacted_request is not None
-    if edited:
-        # 用户在预览中手动修改过文本。以这段文本为准：
-        # 不再对原文重新脱敏，否则用户的修改会被覆盖。
-        audit_text = payload.redacted_request or ""
-        request = parse_http_request(
-            audit_text, max_chars=settings.max_http_request_chars
-        )
-        fingerprint = hashlib.sha256(audit_text.encode("utf-8")).hexdigest()
-        redaction = RedactionResult(
-            text=audit_text,
-            fingerprint=fingerprint,
-            redacted_count=0,
-            categories=(),
-        )
-    else:
-        request = parse_http_request(
-            payload.raw_request, max_chars=settings.max_http_request_chars
-        )
-        redaction = redact_http_request(request)
+    original = parse_http_request(payload.raw_request, max_chars=settings.max_http_request_chars)
+    baseline = redact_http_request(original)
+    audit_text = payload.redacted_request if payload.redacted_request is not None else baseline.text
+    edited = audit_text != baseline.text
+    # 摘要与提示词的所有元数据都来自同一份确认文本。
+    request = parse_http_request(
+        audit_text,
+        max_chars=max(settings.max_http_request_chars, len(baseline.text)),
+        max_target_chars=max(MAX_TARGET_LENGTH, len(baseline.text.partition("\n")[0].split()[1])),
+    )
+    fingerprint = hashlib.sha256(audit_text.encode("utf-8")).hexdigest() if edited else baseline.fingerprint
     parsed_at = time.perf_counter()
 
     preview_only = payload.preview_only
@@ -96,18 +86,21 @@ def audit_http_request(payload: RequestAuditRequest) -> RequestAuditResponse:
             raise RequestAuditConfirmationError(
                 "调用 LLM 前必须查看脱敏预览并确认发送。"
             )
-        if payload.preview_fingerprint != redaction.fingerprint:
+        if payload.preview_fingerprint != fingerprint:
             raise RequestAuditPreviewOutdated(
                 "脱敏预览与当前报文不一致（报文可能已被修改），请重新预览后再确认。"
             )
-        llm = detect_request_llm_findings(
-            redaction.text,
-            method=request.method,
-            http_version=request.http_version,
-            scheme=request.scheme,
-            content_type=request.body_content_type,
-            body_kind=request.body_kind,
-        )
+        try:
+            llm = detect_request_llm_findings(
+                audit_text,
+                method=request.method,
+                http_version=request.http_version,
+                scheme=request.scheme,
+                content_type=request.body_content_type,
+                body_kind=request.body_kind,
+            )
+        except Exception:
+            llm = RequestLlmOutcome(state=AnalyzerState.FAILED, reason="模型审计未能完成，请检查模型配置后重试。", attempted=False)
 
     after_llm = time.perf_counter()
 
@@ -129,18 +122,19 @@ def audit_http_request(payload: RequestAuditRequest) -> RequestAuditResponse:
         status=status,
         preview_only=preview_only,
         edited=edited,
-        parsed=_build_parsed_summary(request, redaction),
-        redacted_request=redaction.text,
-        preview_fingerprint=redaction.fingerprint,
+        parsed=_build_parsed_summary(request, audit_text),
+        redacted_request=audit_text,
+        preview_fingerprint=fingerprint,
         redaction=RedactionSummary(
-            redacted_count=redaction.redacted_count,
-            categories=list(redaction.categories),
+            redacted_count=baseline.redacted_count,
+            categories=list(baseline.categories),
         ),
         findings=findings,
         summary=ScanSummary.from_findings(findings),
         analyzer_status=analyzer_status,
         duration_ms=int((after_llm - start) * 1000),
-        llm_invoked=llm.state in {AnalyzerState.SUCCESS, AnalyzerState.FAILED},
+        llm_invoked=llm.attempted,
+        llm_input=llm.coverage,
     )
 
 
@@ -195,17 +189,13 @@ def _safe_label(value: str, *, limit: int = 200) -> str:
 
 
 def _build_parsed_summary(
-    request: RawHttpRequest, redaction: RedactionResult
+    request: RawHttpRequest, audit_text: str
 ) -> ParsedRequestSummary:
     """构造脱敏后的解析摘要。"""
-    redacted_lines = redaction.text.split("\n")
-    redacted_target = _redacted_target(request, redacted_lines)
-    redacted_path = _path_of(redacted_target, request.scheme)
-
     return ParsedRequestSummary(
         method=request.method,
-        target=redacted_target,
-        path=redacted_path,
+        target=request.target,
+        path=request.path,
         http_version=request.http_version,
         scheme=request.scheme,
         header_count=len(request.headers),
@@ -234,21 +224,5 @@ def _build_parsed_summary(
             line_start=request.body_start_line if request.body else None,
         ),
         # 用 LineIndex 的行数语义：末尾换行是行终止符，不额外算一行。
-        line_count=LineIndex(redaction.text).line_count,
+        line_count=LineIndex(audit_text).line_count,
     )
-
-
-def _redacted_target(request: RawHttpRequest, redacted_lines: list[str]) -> str:
-    """从脱敏后的请求行中取回目标部分。"""
-    if not redacted_lines:
-        return request.target
-    parts = redacted_lines[0].split(" ", 2)
-    if len(parts) == 3:
-        return parts[1]
-    return request.target
-
-
-def _path_of(target: str, scheme: str | None) -> str:
-    if scheme and "://" in target:
-        return urlsplit(target).path or "/"
-    return target.partition("?")[0] or "/"

@@ -55,7 +55,7 @@ class LlmParseResult:
     total_items: int
 
 
-def parse_llm_output(raw: str, index: LineIndex) -> LlmParseResult:
+def parse_llm_output(raw: str, index: LineIndex | tuple[str, ...]) -> LlmParseResult:
     """解析模型输出并转换成 ``Finding``。
 
     参数：
@@ -69,6 +69,7 @@ def parse_llm_output(raw: str, index: LineIndex) -> LlmParseResult:
         ``LlmOutputError``：不是合法 JSON、缺少 ``findings`` 列表，
         或模型声称有发现但没有一条通过校验。
     """
+    lines = index.lines() if isinstance(index, LineIndex) else index
     payload = load_json_object(raw)
     items = payload.get("findings")
     if not isinstance(items, list):
@@ -79,15 +80,15 @@ def parse_llm_output(raw: str, index: LineIndex) -> LlmParseResult:
     dropped = max(0, len(items) - MAX_LLM_FINDINGS)
 
     findings: list[Finding] = []
-    claimed: set[tuple[str, int]] = set()
+    claimed: set[tuple[str, int | str]] = set()
 
     for item in items[:MAX_LLM_FINDINGS]:
-        finding = _convert(item, index)
+        finding = _convert(item, lines)
         if finding is None:
             dropped += 1
             continue
 
-        key = (finding.vulnerability_type, finding.line_start or 0)
+        key = (finding.vulnerability_type, finding.line_start or finding.id)
         if key in claimed:
             dropped += 1
             continue
@@ -102,7 +103,7 @@ def parse_llm_output(raw: str, index: LineIndex) -> LlmParseResult:
     return LlmParseResult(findings=findings, dropped=dropped, total_items=total_items)
 
 
-def _convert(item: object, index: LineIndex) -> Finding | None:
+def _convert(item: object, lines: list[str] | tuple[str, ...]) -> Finding | None:
     """转换单条发现；结构或行号不合法时返回 ``None``。"""
     if not isinstance(item, dict):
         return None
@@ -112,7 +113,7 @@ def _convert(item: object, index: LineIndex) -> Finding | None:
     except ValidationError:
         return None
 
-    line_start, line_end = _checked_lines(parsed, index)
+    line_start, line_end = _checked_lines(parsed, len(lines))
     if line_start is None and parsed.line_end is not None:
         # 给了结束行却没给起始行，无法定位。
         return None
@@ -120,7 +121,7 @@ def _convert(item: object, index: LineIndex) -> Finding | None:
         # 起始行越界：丢弃，不钳制。
         return None
 
-    evidence = snippet_of(index.line_text(line_start)) if line_start is not None else ""
+    evidence = snippet_of(lines[line_start - 1]) if line_start is not None else ""
     description = _with_qualifier(parsed.description)
 
     return Finding(
@@ -130,6 +131,7 @@ def _convert(item: object, index: LineIndex) -> Finding | None:
             line_start=line_start,
             line_end=line_end,
             evidence=evidence,
+            extra=parsed.title + "\n" + parsed.description if line_start is None else "",
         ),
         title=parsed.title,
         vulnerability_type=parsed.vulnerability_type,
@@ -146,7 +148,7 @@ def _convert(item: object, index: LineIndex) -> Finding | None:
     )
 
 
-def _checked_lines(parsed: LlmFinding, index: LineIndex) -> tuple[int | None, int | None]:
+def _checked_lines(parsed: LlmFinding, line_count: int) -> tuple[int | None, int | None]:
     """核对行号并返回 ``(line_start, line_end)``。
 
     规则：
@@ -157,11 +159,11 @@ def _checked_lines(parsed: LlmFinding, index: LineIndex) -> tuple[int | None, in
     if parsed.line_start is None:
         return None, None
 
-    if not 1 <= parsed.line_start <= index.line_count:
+    if not 1 <= parsed.line_start <= line_count:
         return None, None
 
     line_end = parsed.line_end if parsed.line_end is not None else parsed.line_start
-    if not parsed.line_start <= line_end <= index.line_count:
+    if not parsed.line_start <= line_end <= line_count:
         return None, None
 
     return parsed.line_start, line_end
@@ -210,7 +212,7 @@ def load_json_object(raw: str) -> dict[str, Any]:
     for candidate in candidates:
         try:
             parsed = json.loads(candidate)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):
             continue
         if isinstance(parsed, dict):
             return parsed

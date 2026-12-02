@@ -1,14 +1,15 @@
-import { App as AntdApp, Col, Row, Segmented } from 'antd';
+import { App as AntdApp, Col, Row, Segmented, Spin } from 'antd';
 import type { UploadFile } from 'antd';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import CodeInputPanel from '../components/CodeInputPanel';
 import ResultsPanel from '../components/ResultsPanel';
-import RequestAuditPage from './RequestAuditPage';
 import { ApiError, scanCode, scanUpload } from '../services/apiClient';
 import { toScanErrorInfo } from '../services/scanErrors';
 import type { RepairContext } from '../types/repair';
 import type { ScanResponse } from '../types/scan';
 import type { InputMode, RequestedAnalyzers, ScanErrorInfo } from '../types/ui';
+
+const RequestAuditPage = lazy(() => import('./RequestAuditPage'));
 
 type ScanState =
   | { status: 'idle' }
@@ -234,7 +235,7 @@ export default function ScanPage() {
     abortRef.current.abort();
     abortRef.current = null;
     setScanState({ status: 'idle' });
-    message.info('已取消本次扫描。');
+    message.info('已停止等待。已提交的分析可能继续执行并保存历史。');
   };
 
   const handleClear = () => {
@@ -275,7 +276,9 @@ export default function ScanPage() {
       </div>
 
       {workspace === 'request' ? (
-        <RequestAuditPage />
+        <Suspense fallback={<Spin aria-label="正在加载请求审计" />}>
+          <RequestAuditPage />
+        </Suspense>
       ) : (
         <Row gutter={[20, 20]} className="scan-page">
           <Col xs={24} xl={10}>

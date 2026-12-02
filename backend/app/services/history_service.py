@@ -30,6 +30,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from app.core.config import settings
+from app.core.history_privacy import protect_findings
 from app.schemas.enums import FindingSource
 from app.schemas.finding import Finding
 from app.schemas.history import (
@@ -45,11 +46,11 @@ logger = logging.getLogger(__name__)
 #: 当前程序支持的数据库结构版本。
 SCHEMA_VERSION = 1
 
-_COLUMNS = (
+_METADATA_COLUMNS = (
     "scan_id, created_at, filename, language, status, source_encoding, "
-    "duration_ms, total_findings, severity_counts_json, source_counts_json, "
-    "findings_json, analyzer_status_json"
+    "duration_ms, total_findings, severity_counts_json, source_counts_json"
 )
+_COLUMNS = f"{_METADATA_COLUMNS}, findings_json, analyzer_status_json"
 
 _SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS schema_meta (
@@ -149,7 +150,7 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
     ).fetchone()
     if row is None:
         connection.execute(
-            "INSERT INTO schema_meta (key, value) VALUES ('schema_version', ?)",
+            "INSERT OR IGNORE INTO schema_meta (key, value) VALUES ('schema_version', ?)",
             (str(SCHEMA_VERSION),),
         )
         return
@@ -164,11 +165,10 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
             "扫描历史数据库由更新版本的程序创建，当前版本无法读取。"
             "请升级程序或改用新的数据库文件。"
         )
-    # version < SCHEMA_VERSION 时应在未来版本中逐级迁移。
-    # 目前只有 v1，无需迁移，保留这段判断以说明升级路径。
 
 
-def save_scan(response: ScanResponse, *, filename: str | None) -> bool:
+
+def save_scan(response: ScanResponse, *, filename: str | None, source_code: str | None = None) -> bool:
     """把一次扫描的结果写入历史。
 
     参数：
@@ -203,7 +203,7 @@ def save_scan(response: ScanResponse, *, filename: str | None) -> bool:
             ensure_ascii=False,
         ),
         json.dumps(
-            [item.model_dump(mode="json") for item in response.findings],
+            [item.model_dump(mode="json") for item in protect_findings(response.findings, source_code)],
             ensure_ascii=False,
         ),
         json.dumps(
@@ -252,7 +252,7 @@ def list_history(page: int, page_size: int) -> HistoryListResponse:
             ]
         )
         rows = connection.execute(
-            f"SELECT {_COLUMNS} FROM scan_history "
+            f"SELECT {_METADATA_COLUMNS} FROM scan_history "
             "ORDER BY created_at DESC, rowid DESC LIMIT ? OFFSET ?",
             (page_size, offset),
         ).fetchall()
@@ -344,7 +344,7 @@ def _row_to_detail(row: sqlite3.Row) -> HistoryDetail:
 
     return HistoryDetail(
         **item.model_dump(),
-        findings=findings,
+        findings=protect_findings(findings),
         analyzer_status=analyzer_status,
     )
 

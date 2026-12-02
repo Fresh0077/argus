@@ -43,7 +43,7 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
         "根据一条 `Finding` 与对应源代码生成**候选补丁**。\n\n"
         "服务端只截取发现所在行前后各 10 行、且不超过 `LLM_MAX_INPUT_CHARS` 的上下文"
         "发送给模型，不会主动发送整个大文件（很短的文件可能整段落在窗口内）。\n\n"
-        "返回的 `fixed_code`、`diff` 均由模型生成，未经编译、执行或测试；"
+        "模型生成 `fixed_code`，服务端根据原文计算 `diff`，候选补丁未经编译、执行或测试；"
         "本接口**不会修改任何文件**。应用补丁前必须人工审查并在你的环境中重新测试。\n\n"
         "调用会使用配置的第三方模型服务，代码片段会发送到该服务商。"
     ),
@@ -76,4 +76,10 @@ def repair_code(request: RepairRequest) -> RepairSuggestion:
             status_code=502,
             code=ErrorCode.REPAIR_FAILED,
             message=str(exc),
+        ) from exc
+    except Exception as exc:
+        raise ApiError(
+            status_code=502,
+            code=ErrorCode.REPAIR_FAILED,
+            message="生成候选补丁失败，请检查模型配置后重试。",
         ) from exc

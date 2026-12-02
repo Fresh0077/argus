@@ -28,7 +28,8 @@ from pydantic import (
 
 from app.schemas.enums import AnalyzerState, RequestAnalyzerName, Severity
 from app.schemas.finding import Finding
-from app.schemas.scan import ScanStatus, ScanSummary
+from app.core.config import settings
+from app.schemas.scan import ModelInputCoverage, ScanStatus, ScanSummary
 
 #: 单个报文允许的最大行数。超过时拒绝，避免用超长文本拖慢解析与提示词构造。
 MAX_REQUEST_LINES = 20_000
@@ -128,7 +129,7 @@ class RequestAuditRequest(BaseModel):
     raw_request: str
 
     #: 用户在预览中手动编辑后的文本。提供时**以它为准**发送给 LLM，
-    #: 服务端不会再对原文重新脱敏；行号与证据都基于这段文本。
+    #: 原文仍用于生成自动脱敏基线；本次行号与证据指向确认文本。
     redacted_request: str | None = None
 
     #: 仅生成解析摘要与脱敏预览，不调用 LLM，也不产生审计发现。
@@ -145,11 +146,12 @@ class RequestAuditRequest(BaseModel):
     @field_validator("raw_request")
     @classmethod
     def _validate_raw_request(cls, value: str) -> str:
+        if len(value) > settings.max_http_request_chars:
+            raise ValueError("原始报文超过长度上限")
         if not value.strip():
             raise ValueError("raw_request 不能为空或仅包含空白字符")
         if "\x00" in value:
             raise ValueError("raw_request 不能包含空字符（NUL），请确认提交的是文本报文")
-        # 上限由路由层按配置校验；这里只拦住明显不合法的输入。
         return value
 
     @field_validator("redacted_request")
@@ -197,8 +199,7 @@ class RequestBodySummary(BaseModel):
 class ParsedRequestSummary(BaseModel):
     """解析结果的**脱敏摘要**。
 
-    不包含任何头部值、参数值或完整请求体；这些只通过 ``redacted_request``
-    展示，且其中的敏感值已被替换。
+    头部和参数列表只给出名称与行号。target 保留所选文本的路径与查询串。
     """
 
     method: str
@@ -249,7 +250,7 @@ class RequestAnalyzerStatus(BaseModel):
 class RequestAuditResponse(BaseModel):
     """请求包审计结果。
 
-    ``status == "partial"`` 表示 LLM 未执行（预览、未启用、未配置或失败）。
+    ``status == "partial"`` 表示 未取得有效的 LLM 审计结果（预览、未启用、未配置或失败）。
     请求包审计只保留 LLM 这一路分析，因此此时 ``findings`` 为空；
     前端必须结合 ``analyzer_status`` 展示原因，不能把空结果读成“安全”。
     """
@@ -264,7 +265,7 @@ class RequestAuditResponse(BaseModel):
     #: 解析摘要（已脱敏）。
     parsed: ParsedRequestSummary
 
-    #: 将要（或已经）发送给 LLM 的脱敏报文全文。
+    #: 本次预览或确认的报文全文，模型输入窗口另见 llm_input。
     redacted_request: str
 
     #: 脱敏指纹。预览与确认之间用它绑定同一次内容。
@@ -282,4 +283,5 @@ class RequestAuditResponse(BaseModel):
     analyzer_status: list[RequestAnalyzerStatus] = Field(default_factory=list)
     duration_ms: int = Field(ge=0)
     llm_invoked: bool = False
+    llm_input: ModelInputCoverage | None = None
     disclaimer: str = REQUEST_AUDIT_DISCLAIMER

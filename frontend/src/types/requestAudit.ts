@@ -8,6 +8,7 @@
 import type {
   AnalyzerState,
   Finding,
+  ModelInputCoverage,
   ScanStatus,
   ScanSummary,
 } from './scan';
@@ -88,5 +89,6 @@ export interface RequestAuditResponse {
   analyzer_status: RequestAnalyzerStatus[];
   duration_ms: number;
   llm_invoked: boolean;
+  llm_input: ModelInputCoverage | null;
   disclaimer: string;
 }

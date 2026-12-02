@@ -109,7 +109,7 @@ backend/
 ## 环境要求
 
 - Python 3.11 及以上（本机实测 3.13.5）
-- 无需 Node.js（前端在 `../frontend/`，属后续阶段）
+- 仅运行后端无需 Node.js，前端位于 `../frontend/`
 
 > **注意：本机 `python3` 命令不可用**（会解析到 Windows 应用商店的别名并异常退出）。
 > 本文所有命令一律使用 `python` 或 `py`。
@@ -221,106 +221,7 @@ curl -sS http://127.0.0.1:8000/api/v1/scan \
   -d '{"source_code": "uid = request.args.get(\"id\")\nq = \"SELECT * FROM users WHERE id = \" + uid\ncursor.execute(q)\n", "language": "python", "filename": "views.py"}'
 ```
 
-响应（真实输出；`scan_id` 每次扫描随机生成，`findings[].id` 是**确定性的**——
-同一份代码重复扫描给出同一批 ID。为省篇幅省略了固定不变的 `disclaimer`，
-其原文见 [`../docs/api.md`](../docs/api.md)）：
-
-```json
-{
-  "scan_id": "479c820c841f43c3a84ebcc5cf8bc913",
-  "status": "partial",
-  "detected_language": "python",
-  "source_encoding": null,
-  "findings": [
-    {
-      "id": "e84b5af1856cca44",
-      "title": "检测到可能的用户输入来源",
-      "vulnerability_type": "untrusted_input_source",
-      "severity": "info",
-      "description": "启发式线索（尚未确认为漏洞）：检测到可能的用户输入来源。这是数据来源标记，本身不是缺陷；用于与危险调用位置对照判断流向。",
-      "evidence": "uid = request.args.get(\"id\")",
-      "line_start": 1,
-      "line_end": 1,
-      "recommendation": "这是一处数据来源标记，本身不是缺陷。请沿该值的流向检查是否进入了命令执行、SQL 拼接、动态执行或 HTML 输出等危险位置；若确实如此，在进入危险位置之前做校验与转义。",
-      "confidence": 0.25,
-      "source": "heuristic",
-      "rule_id": null,
-      "cwe_id": null
-    },
-    {
-      "id": "5d0db6394685129f",
-      "title": "疑似 SQL 语句由字符串拼接或格式化构造",
-      "vulnerability_type": "sql_injection",
-      "severity": "low",
-      "description": "启发式线索（尚未确认为漏洞）：疑似 SQL 语句由字符串拼接或格式化构造。需人工确认拼接部分是否来自不可信输入；若使用参数化占位符则不构成风险。",
-      "evidence": "q = \"SELECT * FROM users WHERE id = \" + uid",
-      "line_start": 2,
-      "line_end": 2,
-      "recommendation": "请确认该语句是否受用户输入影响。若受影响的只是参数值，改用参数化查询（占位符 + 参数绑定）即可；若表名、列名、排序字段也来自输入，则需改用白名单映射，占位符无法覆盖这类位置。",
-      "confidence": 0.45,
-      "source": "heuristic",
-      "rule_id": null,
-      "cwe_id": "CWE-89"
-    },
-    {
-      "id": "273c6b66d5cdfacd",
-      "title": "疑似 SQL 注入：语句由外部输入动态构造后交给数据库执行",
-      "vulnerability_type": "sql_injection",
-      "severity": "high",
-      "description": "交给数据库执行的第一个实参（查询语句本身）不是写死的：它在本行被拼接或格式化，或者引用了本文件内可追溯到外部输入的变量。查询语句被外部内容改写后，查询的语义——条件、表、返回的列——都可能改变。需要人工确认：被拼进去的是**参数取值**还是**语句结构**。本行使用的 q 可追溯到第 1 行的外部输入（最初由 uid 携带）。",
-      "evidence": "cursor.execute(q)",
-      "line_start": 3,
-      "line_end": 3,
-      "recommendation": "改用参数化查询，把取值全部通过占位符绑定传入；表名、列名、排序方向等占位符覆盖不到的位置，改用固定白名单映射。不要用拼接或字符串格式化把内容嵌进 SQL 文本。",
-      "confidence": 0.8,
-      "source": "static_rule",
-      "rule_id": "ARGUS-SQL-001",
-      "cwe_id": "CWE-89"
-    }
-  ],
-  "summary": {
-    "total_findings": 3,
-    "severity_counts": { "critical": 0, "high": 1, "medium": 0, "low": 1, "info": 1 },
-    "source_counts": { "heuristic": 2, "static_rule": 1 }
-  },
-  "duration_ms": 0,
-  "analyzer_status": [
-    { "name": "language_detection", "state": "success", "reason": null, "duration_ms": 0, "findings_count": 0 },
-    { "name": "feature_extraction", "state": "success", "reason": null, "duration_ms": null, "findings_count": 0 },
-    { "name": "clue_extraction", "state": "success", "reason": null, "duration_ms": null, "findings_count": 2 },
-    { "name": "rules", "state": "success", "reason": null, "duration_ms": 0, "findings_count": 1 },
-    { "name": "llm", "state": "skipped", "reason": "本次请求未启用该分析器（对应的 analysis_options 开关为 false）。", "duration_ms": null, "findings_count": 0 }
-  ],
-  "features": {
-    "language": "python",
-    "language_source": "explicit",
-    "language_evidence": "调用方显式指定语言为 python",
-    "stats": { "total_lines": 3, "non_blank_lines": 3, "total_chars": 91, "max_line_length": 43 },
-    "structure": { "function_count": 0, "class_count": 0, "import_count": 0, "imports": [] },
-    "notes": [
-      "候选线索按 python 的语法特征逐行匹配得到，跨行书写的语句不会被识别，因此必然存在漏报。",
-      "函数数与类数按语言声明模式匹配得到，属近似值：不解析语法树，无法识别匿名函数等形式。"
-    ]
-  }
-}
-```
-
-这段输入刚好把三层结论摆在一起，对照着读最清楚：
-
-| 行 | 来源 | 等级 | 它在说什么 |
-|---|---|---|---|
-| 1 | `heuristic` | `info` | "这个值来自外部"。**这不是缺陷**，是给第 3 行做参照用的 |
-| 2 | `heuristic` | `low` | "这一行在拼 SQL"。位置可疑，但还不知道拼的东西脏不脏 |
-| 3 | **`static_rule`** | **`high`** | "拼出来的语句被交给数据库执行，且可追溯到第 1 行" —— 前两条信息在这里合上了 |
-
-> 第 2 行只报了**一条**发现，而不是线索 + 规则两条：规则命中后，
-> 同一 `(行, 漏洞类别)` 上的启发式线索会被压掉（规则给出的结论严格更强）。
-> 第 1 行没有规则覆盖，线索照常保留。
->
-> 第 3 行为什么是 `high` 而不是 `medium`：来源跟踪在第 1 行认出了 `request.args`，
-> 并沿 `uid → q` 传到了这一行。**没有这条链路时等级只到 `medium`。**
->
-> `status` 是 `partial`：LLM 没有启用；特征提取本身是 `success`。
+这两个请求都省略了 LLM 授权，响应包含语言依据和代码特征，`findings=[]`，`status=partial`。`history_status` 表示是否成功写入本地历史。当前接口的实测 JSON 见 [扫描响应](../docs/api.md#scanresponse)。
 
 ### 上传代码文件
 
@@ -379,7 +280,7 @@ python -m pytest backend/tests
 
 ```powershell
 # 在 backend/ 目录下
-.\.venv\Scripts\python.exe -m scripts.evaluate --enable-llm   # LLM 评估（会出网）
+.\.venv\Scripts\python.exe -m scripts.evaluate               # 离线检查样例与评估状态
 .\.venv\Scripts\python.exe -m scripts.evaluate --enable-llm  # 需要 LLM_* 配置
 ```
 
@@ -428,7 +329,7 @@ curl.exe "http://127.0.0.1:8000/api/v1/history?page=1&page_size=10"
 curl.exe -X POST "http://127.0.0.1:8000/api/v1/repair" -H "Content-Type: application/json" --data-binary "@repair.json"
 ```
 
-- **不会修改、覆盖或执行任何代码**；前端只提供「复制」与「下载为新文件」；
+- **不会修改、覆盖或执行任何代码**；前端只提供复制与下载替换片段；
 - 只发送目标行前后各 10 行（且不超过 `LLM_MAX_INPUT_CHARS`），不主动发送整个大文件
   （很短的文件可能整段落在窗口内）；
 - 模型输出必须通过严格校验：非 JSON、缺字段、空代码、未修改、带行号前缀都会被拒绝；
@@ -474,8 +375,7 @@ curl.exe -OJ "http://127.0.0.1:8000/api/v1/history/<scan_id>/report?format=markd
 1. `preview_only=true`：返回解析摘要、脱敏后的报文与 `preview_fingerprint`，
    **不会调用 LLM，也不产生审计发现**；
 2. 用户可编辑脱敏预览，编辑后重新计算文本的 SHA-256；
-3. `confirm_send=true` + `redacted_request` + 编辑文本的 `preview_fingerprint`：
-   服务端核对指纹后，以 `redacted_request` 为准调用 LLM，不再重新脱敏。
+3. 提交 `confirm_send=true` 和所选文本的指纹。未编辑时沿用服务端指纹，编辑时另传 `redacted_request`。服务端核对指纹后，用确认稿构造模型输入和摘要。
 
 ```powershell
 # 1. 预览（不调用 LLM）
@@ -493,8 +393,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 - **只解析文本**，不重放请求、不访问目标、不执行 body；
 - 原始报文不写历史、数据库、日志或报告；
 - Authorization、Cookie、敏感参数与 JWT/API key 形态默认脱敏；
-- 调用 LLM 前必须确认预览，预览指纹防止确认后替换内容；编辑后的文本会原样发送，
-  服务端不会再次脱敏；
+- 指纹校验确认稿和摘要是否一致。模型按配置接收稿件的可见部分，手动编辑带入的内容需要用户核对。
 - 请求包审计只保留 LLM 分析：LLM 未启用 / 未配置 / 失败时没有候选发现，整体状态为 `partial`；
 - 类别词表只包含从报文可观察的信号，不包含 SQL 注入、XSS 等需要服务端确认的漏洞；
 - 完整说明见 [`docs/request-audit.md`](../docs/request-audit.md)。
@@ -520,6 +419,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 | `APP_PORT` | `8000` | 端口 |
 | `LOG_LEVEL` | `INFO` | 日志级别 |
 | `CORS_ALLOW_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | 允许跨域的来源，逗号分隔；留空则不启用 CORS |
+| `TRUSTED_HOSTS` | `localhost,127.0.0.1,::1` | 允许的请求主机名，逗号分隔。具体 `APP_HOST` 也会加入列表 |
 | `MAX_SOURCE_CODE_CHARS` | `200000` | 代码文本长度上限（字符），JSON 与上传接口共用 |
 | `MAX_HTTP_REQUEST_CHARS` | `64000` | 单段 HTTP 请求报文的字符上限；超过直接拒绝，不截断 |
 | `MAX_UPLOAD_SIZE_BYTES` | `1048576` | 单个上传文件大小上限（字节） |
@@ -568,7 +468,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 - 服务**没有身份认证，也没有速率限制或完整的请求体上限**。浏览器跨站请求已被
   `Origin` 校验挡住，但本机进程或能访问回环地址的程序仍可无限调用扫描与修复接口。
 - 需要远程访问时，请在反向代理层补充 TLS、认证、速率限制与请求体上限，
-  并显式配置 `CORS_ALLOW_ORIGINS`；不要依赖本服务自身做安全边界。
+  并显式配置 `CORS_ALLOW_ORIGINS` 和 `TRUSTED_HOSTS`；不要依赖本服务自身做安全边界。
 - 历史库 `data/argus_history.db` 含扫描发现与最小证据片段，没有自动清理策略；
   共享机器上应限制数据目录权限，或用 `HISTORY_ENABLED=false` 关闭。
 - 完整审查结论、已修复问题与剩余风险见
@@ -597,7 +497,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
   也不需要任何 API key。这条路径不会发起任何外部网络请求：
 - **LLM 是唯一会出网的分析器，且默认关闭。** 打开 `LLM_ENABLED` 并在请求里
   设置 `enable_llm=true` 后，**经截断、带行号的代码片段**会发送到 `LLM_BASE_URL`
-  所配置的服务商。不会发送 API key、系统提示词以外的内部配置或其他用户的代码。
+  所配置的服务商。后端 API key 仅用于认证请求头。
 - 服务端对代码做整行截断（`LLM_MAX_INPUT_CHARS`）与单行截断，不发送超大文件的全文。
 - 不希望代码离开本机时，保持 `LLM_ENABLED=false` 并不要在请求里打开 `enable_llm`；
   LLM 报 `skipped` / `unavailable` 时，其余分析照常工作。
@@ -627,7 +527,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
   超过后不再启动 LLM，对应项报 `failed` 并说明原因；
   已启动的外部调用会把单次超时收紧到剩余时间。
 - 语言识别与特征提取在毫秒级完成，**无法中途打断**；
-  LLM 的重试也可能让总耗时略超预算。这一点如实写在 `docs/api.md`，不假装是硬超时。
+  LLM 重试和退避共享剩余预算，阻塞 I/O 仍可能带来时间偏差。这一点如实写在 `docs/api.md`，不假装是硬超时。
 - LLM 抛出的**未预期异常**会被编排层收敛成 `failed`，
   原因只保留异常类型名；其他分析器的结果与整次响应不受影响。
 
@@ -661,7 +561,7 @@ LLM 回答的是前几层都不擅长的问题：**结合上下文看，这段�
   （`extra="forbid"`）校验；非法字段、未知类别、`confidence` 越界、越界行号
   都只丢弃该条；声称有发现却全部被丢弃时报 `failed`，不冒充"无发现"；
 - **行号不可编造、证据取自源码**：越界行号直接丢弃；没有把握时必须返回 `null`，
-  不填 0；`evidence` 由服务端按校验后的行号从原始源码取出，模型给的不采信；
+  不填 0；`evidence` 由服务端按校验后的行号从模型可见的原文前缀取出，模型给的不采信；
 - **有限重试**：只对 429 / 5xx / 超时 / 网络错误重试，退避 0.5s → 4s，
   次数上限 5；其他 4xx 与坏输出不重试；
 - 失败只影响 `analyzer_status` 中的 `llm` 项，**不会抹掉其他分析器的结果**，
@@ -673,7 +573,7 @@ LLM 回答的是前几层都不擅长的问题：**结合上下文看，这段�
 > 隐私边界、输出契约、失败状态与示例见
 > [`../docs/api.md#llm-语义分析`](../docs/api.md#llm-语义分析)；
 > 提示词结构、校验细节与已知局限见
-> [`../docs/analysis-design.md#llm-层`](../docs/analysis-design.md#llm-层)。
+> [`../docs/analysis-design.md`](../docs/analysis-design.md)。
 
 ### 不做什么
 

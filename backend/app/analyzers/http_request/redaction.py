@@ -64,6 +64,7 @@ _SENSITIVE_NAME_PARTS = (
     "api_key",
     "apikey",
     "private_key",
+    "privatekey",
     "client_secret",
     "credential",
     "sessionid",
@@ -103,10 +104,8 @@ _BEARER_PATTERN = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}")
 _BASIC_PATTERN = re.compile(r"(?i)\bBasic\s+[A-Za-z0-9+/=]{8,}")
 
 #: JSON 中的 ``"key": value`` 片段。值可以是字符串、数字、布尔或 null。
-_JSON_KV_PATTERN = re.compile(
-    r'(?P<prefix>"(?P<key>(?:[^"\\]|\\.)*)"\s*:\s*)'
-    r'(?P<value>"(?:[^"\\]|\\.)*"|-?\d+(?:\.\d+)?|true|false|null)'
-)
+_JSON_STRING = re.compile(r'"(?:[^"\\]|\\.)*"')
+_JSON_COLON = re.compile(r"\s*:\s*")
 
 
 @dataclass(frozen=True)
@@ -167,15 +166,17 @@ def redact_http_request(request: RawHttpRequest) -> RedactionResult:
             categories.extend(header_categories)
 
     # body。
-    for index in range(request.body_start_line - 1, len(lines)):
-        if index < 0 or index >= len(lines):
-            continue
-        new_line, body_count, body_categories = _redact_body_line(
-            lines[index], request.body_kind
-        )
-        lines[index] = new_line
-        count += body_count
-        categories.extend(body_categories)
+    body_start = request.body_start_line - 1
+    if request.body_kind == "json" or request.body_looks_json:
+        body, replaced, labels = _redact_json(request.body, valid=request.body_json_valid)
+        lines[body_start:] = body.split("\n")
+        count += replaced
+        categories.extend(labels)
+    else:
+        for index in range(body_start, len(lines)):
+            lines[index], replaced, labels = _redact_body_line(lines[index], request.body_kind)
+            count += replaced
+            categories.extend(labels)
 
     text = "\n".join(lines)
     fingerprint = hashlib.sha256(text.encode("utf-8")).hexdigest()
@@ -209,7 +210,7 @@ def _redact_target(request: RawHttpRequest) -> tuple[str, int, list[str]]:
         count += path_count
         categories.extend(f"path:{item}" for item in path_categories)
 
-        query, query_count, query_categories = _redact_query(parsed.query)
+        query, query_count, query_categories = _redact_pairs(parsed.query, "query")
         count += query_count
         categories.extend(query_categories)
 
@@ -225,7 +226,7 @@ def _redact_target(request: RawHttpRequest) -> tuple[str, int, list[str]]:
     categories.extend(f"path:{item}" for item in path_categories)
 
     if sep:
-        query, query_count, query_categories = _redact_query(query_text)
+        query, query_count, query_categories = _redact_pairs(query_text, "query")
         count += query_count
         categories.extend(query_categories)
         return f"{path}?{query}", count, categories
@@ -233,36 +234,37 @@ def _redact_target(request: RawHttpRequest) -> tuple[str, int, list[str]]:
     return path, count, categories
 
 
-def _redact_query(query: str) -> tuple[str, int, list[str]]:
-    """逐条脱敏查询参数，保留参数名。"""
-    if not query:
-        return query, 0, []
-
+def _redact_pairs(text: str, location: str) -> tuple[str, int, list[str]]:
+    """查询串和表单共用形如 name=value 的脱敏规则，保留非敏感部分的编码。"""
+    pieces = []
+    categories = []
     count = 0
-    categories: list[str] = []
-    pieces: list[str] = []
-
-    for raw_pair in query.split("&"):
-        if not raw_pair:
-            pieces.append(raw_pair)
-            continue
-
-        raw_name, sep, raw_value = raw_pair.partition("=")
+    for pair in text.split("&"):
+        raw_name, sep, raw_value = pair.partition("=")
         name = unquote_plus(raw_name)
-        value = unquote_plus(raw_value)
-        if is_sensitive_name(name) or contains_token_like(value):
-            pieces.append(f"{raw_name}={REDACTED_PLACEHOLDER}")
+        if contains_token_like(name):
+            raw_name = "redacted"
+            name = "redacted"
             count += 1
-            categories.append(f"query:{name or 'unknown'}")
-        else:
-            pieces.append(raw_pair)
-
+            categories.append(f"{location}:name")
+        if sep and (is_sensitive_name(name) or contains_token_like(unquote_plus(raw_value))):
+            raw_value = REDACTED_PLACEHOLDER
+            count += 1
+            categories.append(f"{location}:{name or 'unknown'}")
+        pieces.append(raw_name + sep + raw_value)
     return "&".join(pieces), count, categories
 
 
 def _redact_header(header: RawHeader) -> tuple[str, int, list[str]]:
     """脱敏单条头部，返回 ``(新行, 替换数, 类别)``。"""
     lowered = header.name.lower()
+
+    if contains_token_like(header.name):
+        return f"X-Redacted: {REDACTED_PLACEHOLDER}", 1, ["header:token"]
+
+    if lowered == "content-type" and ";" in header.value:
+        media_type = header.value.partition(";")[0].strip()
+        return f"{header.name}: {redact_tokens(media_type)}", 1, ["header:content-type-parameters"]
 
     if lowered == "cookie":
         value, count = _redact_cookie_pairs(header.value, redact_all=True)
@@ -273,8 +275,11 @@ def _redact_header(header: RawHeader) -> tuple[str, int, list[str]]:
         return f"{header.name}: {value}", count, ["header:set-cookie"] if count else []
 
     if lowered in SENSITIVE_HEADERS:
+        value = REDACTED_PLACEHOLDER
+        if lowered in {"authorization", "proxy-authorization"}:
+            value = _redact_authorization_value(header.value)
         return (
-            f"{header.name}: {_redact_authorization_value(header.value)}",
+            f"{header.name}: {value}",
             1,
             [f"header:{lowered}"],
         )
@@ -293,7 +298,7 @@ def _redact_cookie_pairs(value: str, *, redact_all: bool) -> tuple[str, int]:
     pieces: list[str] = []
     count = 0
 
-    for raw_pair in value.split(";"):
+    for index, raw_pair in enumerate(value.split(";")):
         piece = raw_pair.strip()
         if not piece:
             continue
@@ -302,16 +307,13 @@ def _redact_cookie_pairs(value: str, *, redact_all: bool) -> tuple[str, int]:
         name = raw_name.strip()
         lowered = name.lower()
 
-        if redact_all:
-            should_redact = bool(sep)
+        if redact_all or index == 0 or lowered not in _COOKIE_ATTRIBUTES:
+            safe_name = redact_tokens(name)
+            masked = f"{safe_name}={REDACTED_PLACEHOLDER}" if sep else REDACTED_PLACEHOLDER
         else:
-            should_redact = bool(sep) and lowered not in _COOKIE_ATTRIBUTES
-
-        if should_redact and raw_value.strip() != REDACTED_PLACEHOLDER:
-            pieces.append(f"{name}={REDACTED_PLACEHOLDER}")
-            count += 1
-        else:
-            pieces.append(piece)
+            masked = redact_tokens(piece)
+        pieces.append(masked)
+        count += int(masked != piece)
 
     return "; ".join(pieces), count
 
@@ -319,7 +321,7 @@ def _redact_cookie_pairs(value: str, *, redact_all: bool) -> tuple[str, int]:
 def _redact_authorization_value(value: str) -> str:
     """保留 Authorization 的认证方案，只替换凭证。"""
     scheme, sep, credential = value.partition(" ")
-    if sep and scheme and credential:
+    if sep and credential and scheme.lower() in {"basic", "bearer", "digest", "negotiate"}:
         return f"{scheme} {REDACTED_PLACEHOLDER}"
     return REDACTED_PLACEHOLDER
 
@@ -327,63 +329,49 @@ def _redact_authorization_value(value: str) -> str:
 def _redact_body_line(line: str, kind: str) -> tuple[str, int, list[str]]:
     """脱敏 body 的一行。"""
     if kind == "urlencoded" and ("&" in line or "=" in line):
-        return _redact_urlencoded_line(line)
-    if kind == "json":
-        return _redact_json_line(line)
+        return _redact_pairs(line, "body")
     return _redact_text(line)
 
 
-def _redact_urlencoded_line(line: str) -> tuple[str, int, list[str]]:
-    count = 0
-    categories: list[str] = []
+def _redact_json(body: str, *, valid: bool | None) -> tuple[str, int, list[str]]:
+    """按 JSON 的字符串与完整值定位替换区间，保留物理行号与重复键。"""
+    if not valid:
+        return REDACTED_PLACEHOLDER + "\n" * body.count("\n"), 1, ["body:invalid-json"]
+
+    decoder = json.JSONDecoder()
     pieces: list[str] = []
-
-    for raw_pair in line.split("&"):
-        if not raw_pair:
-            pieces.append(raw_pair)
-            continue
-
-        raw_name, sep, raw_value = raw_pair.partition("=")
-        name = unquote_plus(raw_name)
-        value = unquote_plus(raw_value)
-        if sep and (is_sensitive_name(name) or contains_token_like(value)):
-            pieces.append(f"{raw_name}={REDACTED_PLACEHOLDER}")
-            count += 1
-            categories.append(f"body:{name or 'unknown'}")
-        else:
-            value_text, value_count, _ = _redact_text(raw_pair)
-            pieces.append(value_text)
-            count += value_count
-            if value_count:
-                categories.append("body:token")
-
-    return "&".join(pieces), count, categories
-
-
-def _redact_json_line(line: str) -> tuple[str, int, list[str]]:
-    count = 0
     categories: list[str] = []
-
-    def replace(match: re.Match[str]) -> str:
-        nonlocal count
-        raw_key = match.group("key")
-        try:
-            key = json.loads(f'"{raw_key}"')
-        except (json.JSONDecodeError, ValueError):
-            key = raw_key
-
-        if is_sensitive_name(str(key)):
+    cursor = 0
+    count = 0
+    while match := _JSON_STRING.search(body, cursor):
+        value = json.loads(match.group())
+        colon = _JSON_COLON.match(body, match.end())
+        if colon and is_sensitive_name(value):
+            start = colon.end()
+            _, end = decoder.raw_decode(body, start)
+            safe_name = redact_tokens(value)
+            pieces.extend((body[cursor:match.start()],
+                           match.group() if safe_name == value else json.dumps(safe_name),
+                           body[match.end():start], json.dumps(REDACTED_PLACEHOLDER)))
+            pieces.append("\n" * body.count("\n", start, end))
+            cursor = end
+            categories.append("body:" + safe_name)
             count += 1
-            categories.append(f"body:{key}")
-            return f'{match.group("prefix")}"{REDACTED_PLACEHOLDER}"'
-        return match.group(0)
+            continue
+        clean, replaced, _ = _redact_text(value)
+        pieces.append(body[cursor:match.start()])
+        pieces.append(json.dumps(clean, ensure_ascii=True) if replaced else match.group())
+        if replaced:
+            categories.append("body:token")
+            count += replaced
+        cursor = match.end()
+    pieces.append(body[cursor:])
+    return "".join(pieces), count, categories
 
-    redacted = _JSON_KV_PATTERN.sub(replace, line)
-    redacted, token_count, _ = _redact_text(redacted)
-    if token_count:
-        count += token_count
-        categories.append("body:token")
-    return redacted, count, categories
+
+def redact_tokens(text: str) -> str:
+    """去除已知凭据形态，用于报文和历史快照。"""
+    return _redact_text(text)[0]
 
 
 def _redact_text(text: str) -> tuple[str, int, list[str]]:

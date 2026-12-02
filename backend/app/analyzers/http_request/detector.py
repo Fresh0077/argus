@@ -30,6 +30,7 @@ from app.llm.errors import (
 )
 from app.schemas.enums import AnalyzerState
 from app.schemas.finding import Finding
+from app.schemas.scan import ModelInputCoverage
 
 _MAX_REASON_CHARS = 500
 
@@ -43,6 +44,8 @@ class RequestLlmOutcome:
     state: AnalyzerState
     findings: list[Finding] = field(default_factory=list)
     reason: str | None = None
+    coverage: ModelInputCoverage | None = None
+    attempted: bool = False
 
 
 def detect_request_llm_findings(
@@ -79,6 +82,7 @@ def detect_request_llm_findings(
     if timeout_seconds is not None:
         request_timeout = max(0.1, min(cfg.llm_timeout_seconds, timeout_seconds))
 
+    coverage = None
     owns_client = client is None
     active: Completer
     if client is None:
@@ -115,23 +119,34 @@ def detect_request_llm_findings(
                 reason=_truncate(f"LLM 配置不合法：{exc}"),
             )
 
+        coverage = prompt.window.coverage
         raw = active.complete(prompt.system, prompt.user)
         parsed = parse_request_llm_output(
             raw,
-            redacted_request=redacted_request,
-            included_lines=prompt.included_lines,
+            visible_text_lines=prompt.window.lines,
         )
-        return RequestLlmOutcome(state=AnalyzerState.SUCCESS, findings=parsed.findings)
+        return RequestLlmOutcome(
+            state=AnalyzerState.SUCCESS, findings=parsed.findings, coverage=coverage, attempted=True
+        )
     except LlmOutputError as exc:
         # 包括请求审计自己的 RequestLlmOutputError（它是本类的子类）。
         return RequestLlmOutcome(
             state=AnalyzerState.FAILED,
+            coverage=coverage,
+            attempted=True,
             reason=_truncate(f"模型输出不可用：{exc}"),
         )
     except LlmError as exc:
         return RequestLlmOutcome(
             state=AnalyzerState.FAILED,
+            coverage=coverage,
+            attempted=True,
             reason=_truncate(_failure_reason(exc, cfg, request_timeout)),
+        )
+    except Exception:
+        return RequestLlmOutcome(
+            state=AnalyzerState.FAILED, coverage=coverage, attempted=coverage is not None,
+            reason="模型审计未能完成，请检查模型配置后重试。",
         )
     finally:
         if owns_client and isinstance(active, LlmClient):
@@ -140,7 +155,7 @@ def detect_request_llm_findings(
 
 def _failure_reason(exc: LlmError, cfg: Settings, timeout_seconds: float) -> str:
     retry_note = (
-        f"已重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
+        f"最多重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
     )
     if isinstance(exc, LlmTimeoutError):
         return (

@@ -13,10 +13,10 @@
 from __future__ import annotations
 
 import secrets
-from dataclasses import dataclass
 from typing import get_args
 
 from app.analyzers.line_index import LineIndex
+from app.analyzers.prompt_window import PromptBuild, render_window
 from app.schemas.features import FeatureExtractionResult
 from app.schemas.llm import LlmVulnerabilityType
 
@@ -57,23 +57,6 @@ SYSTEM_PROMPT = """你是 ARGUS 的代码安全复核助手。你的任务是审
 6. 只依据本次提供的代码判断；看不到的部分不要臆测。"""
 
 
-@dataclass(frozen=True)
-class PromptBuild:
-    """构造好的提示词与它的上下文信息。"""
-
-    system: str
-    user: str
-
-    #: 源码总行数。
-    total_lines: int
-
-    #: 实际发送给模型的行数（可能小于总行数）。
-    included_lines: int
-
-    #: 是否发生了截断。
-    truncated: bool
-
-
 def build_prompt(
     *,
     index: LineIndex,
@@ -95,15 +78,9 @@ def build_prompt(
     异常：
         ``ValueError``：``max_input_chars`` 不是正数（配置错误应尽早暴露）。
     """
-    if max_input_chars <= 0:
-        raise ValueError("max_input_chars 必须为正数")
-
-    lines = index.lines()
-    total_lines = len(lines)
-    width = len(str(max(total_lines, 1)))
-
-    body, included_lines, line_cut = _render_lines(lines, width, max_input_chars)
-    truncated = included_lines < total_lines or line_cut
+    window = render_window(index, max_input_chars)
+    total_lines = window.coverage.total_lines
+    included_lines = window.coverage.included_lines
 
     tag = f"code-{secrets.token_hex(4)}"
     notes: list[str] = []
@@ -112,7 +89,7 @@ def build_prompt(
             f"代码过长，本次只提供前 {included_lines} 行（共 {total_lines} 行）；"
             "未提供部分不要臆测。"
         )
-    if line_cut:
+    if window.coverage.last_line_chars is not None:
         notes.append(f"第 {included_lines} 行过长，已在该行内截断。")
 
     user_parts = [
@@ -123,49 +100,14 @@ def build_prompt(
         user_parts.append(_render_feature_context(features))
     user_parts.extend(notes)
     user_parts.append(f"<{tag}>")
-    user_parts.append(body)
+    user_parts.append(window.numbered)
     user_parts.append(f"</{tag}>")
 
     return PromptBuild(
         system=SYSTEM_PROMPT,
         user="\n".join(user_parts),
-        total_lines=total_lines,
-        included_lines=included_lines,
-        truncated=truncated,
+        window=window,
     )
-
-
-def _render_lines(
-    lines: list[str], width: int, max_chars: int
-) -> tuple[str, int, bool]:
-    """把代码渲染成带行号的文本，不超过 ``max_chars``。
-
-    返回值：``(文本, 包含的行数, 是否有行内截断)``。
-
-    按整行计入上限：宁可少发几行，也不发半行——
-    半行会让模型看到的语法结构不完整，进而给出基于残缺代码的判断。
-    唯一例外是第一行本身就超过上限（压缩代码），此时按字符截断并标记。
-    """
-    rendered: list[str] = []
-    used = 0
-    for line_no, line in enumerate(lines, start=1):
-        prefix = f"{line_no:>{width}}: "
-        piece = prefix + line
-        if not rendered and len(piece) > max_chars:
-            # 第一行就超限：保留前缀，截断内容，并在末尾加省略标记。
-            marker = "…（本行已截断）"
-            keep = max(0, max_chars - len(prefix) - len(marker))
-            rendered.append(prefix + line[:keep] + marker)
-            return "\n".join(rendered), 1, True
-
-        added = len(piece) + (1 if rendered else 0)
-        if used + added > max_chars:
-            return "\n".join(rendered), len(rendered), False
-
-        rendered.append(piece)
-        used += added
-
-    return "\n".join(rendered), len(rendered), False
 
 
 def _render_feature_context(features: FeatureExtractionResult) -> str:

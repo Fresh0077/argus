@@ -19,5 +19,6 @@ from app.core.config import settings
 @pytest.fixture(autouse=True)
 def _isolate_history_store(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """所有测试默认不触碰真实的历史数据库。"""
+    monkeypatch.setattr(settings, "trusted_hosts", settings.trusted_hosts + ",testserver")
     monkeypatch.setattr(settings, "history_enabled", False)
     monkeypatch.setattr(settings, "history_db_path", str(tmp_path / "argus_history.db"))

@@ -178,7 +178,7 @@ def _failure_reason(exc: LlmError, cfg: Settings) -> str:
     不拼接请求头、响应体或源代码；只保留异常类型对应的固定说明。
     """
     retry_note = (
-        f"已重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
+        f"最多重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
     )
 
     if isinstance(exc, LlmTimeoutError):

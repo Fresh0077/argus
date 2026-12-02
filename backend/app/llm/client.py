@@ -43,7 +43,7 @@ from app.llm.errors import (
 MAX_RESPONSE_BYTES = 256 * 1024
 
 #: 触发重试的 HTTP 状态码。
-_RETRYABLE_STATUS = frozenset({429, 500, 502, 503, 504})
+
 
 #: 重试的初始等待（秒），之后逐次翻倍。
 _INITIAL_BACKOFF_SECONDS = 0.5
@@ -118,6 +118,7 @@ class LlmClient:
         max_retries: int,
         transport: httpx.BaseTransport | None = None,
         sleep: Callable[[float], None] | None = None,
+        total_timeout_seconds: float | None = None,
     ) -> None:
         normalized = base_url.strip()
         if not normalized.startswith(("http://", "https://")):
@@ -127,7 +128,14 @@ class LlmClient:
 
         # Authorization 头里是真实密钥。允许任意 http 地址会把密钥以明文
         # 发到公网；只对本机/私有网络的模型服务放行 http，公网必须用 https。
-        parts = urlsplit(normalized)
+        try:
+            parts = urlsplit(normalized)
+            port = parts.port
+            if not parts.hostname or parts.username is not None or parts.query or parts.fragment or port == 0:
+                raise ValueError
+            httpx.URL(normalized)
+        except (ValueError, httpx.InvalidURL) as exc:
+            raise LlmConfigurationError("LLM_BASE_URL 的主机、端口或路径格式不合法。") from exc
         if parts.scheme == "http" and not _is_local_http_host(parts.hostname):
             raise LlmConfigurationError(
                 "LLM_BASE_URL 使用 http:// 时只允许 localhost 或私有网络地址；"
@@ -142,6 +150,8 @@ class LlmClient:
         self._max_output_tokens = max_output_tokens
         self._max_retries = max(0, max_retries)
         self._sleep = sleep or time.sleep
+        self._timeout_seconds = timeout_seconds
+        self._total_timeout = total_timeout_seconds
 
         self._client = httpx.Client(
             base_url=self._base_url,
@@ -190,25 +200,36 @@ class LlmClient:
             "Content-Type": "application/json",
         }
 
+        deadline = time.monotonic() + self._total_timeout if self._total_timeout is not None else None
         last_error: LlmError | None = None
         for attempt in range(self._max_retries + 1):
             try:
-                return self._request_once(payload, headers)
+                timeout = self._timeout_seconds
+                if deadline is not None:
+                    timeout = min(timeout, deadline - time.monotonic())
+                    if timeout <= 0:
+                        raise LlmTimeoutError("模型调用的总时间预算已用尽。")
+                return self._request_once(payload, headers, timeout, deadline)
             except (LlmRateLimitError, LlmServerError, LlmTimeoutError, LlmNetworkError) as exc:
                 last_error = exc
                 if attempt >= self._max_retries:
                     break
-                self._sleep(min(_INITIAL_BACKOFF_SECONDS * (2**attempt), _MAX_BACKOFF_SECONDS))
+                delay = min(_INITIAL_BACKOFF_SECONDS * (2**attempt), _MAX_BACKOFF_SECONDS)
+                if deadline is not None and time.monotonic() + delay >= deadline:
+                    raise LlmTimeoutError("模型调用的总时间预算不足以重试。") from None
+                self._sleep(delay)
 
         if last_error is None:  # 理论上不可达；留一个显式错误，避免断言在 -O 下消失
             raise LlmError("模型调用在未产生结果的情况下结束。")
         raise last_error
 
-    def _request_once(self, payload: dict[str, Any], headers: dict[str, str]) -> str:
+    def _request_once(
+        self, payload: dict[str, Any], headers: dict[str, str], timeout: float, deadline: float | None
+    ) -> str:
         """执行一次请求并按块读取响应。"""
         try:
             with self._client.stream(
-                "POST", "chat/completions", json=payload, headers=headers
+                "POST", "chat/completions", json=payload, headers=headers, timeout=timeout
             ) as response:
                 status = response.status_code
 
@@ -228,10 +249,10 @@ class LlmClient:
                         "与 API key 是否正确。"
                     )
 
-                body = _read_limited(response)
+                body = _read_limited(response, deadline)
         except httpx.TimeoutException as exc:
             raise LlmTimeoutError("调用模型服务超时。") from exc
-        except httpx.HTTPError as exc:
+        except (httpx.HTTPError, httpx.InvalidURL, UnicodeError) as exc:
             # 只保留异常类型，不拼接底层消息：它可能包含内部地址。
             raise LlmNetworkError(
                 f"无法连接模型服务（{type(exc).__name__}），请检查 LLM_BASE_URL 与网络。"
@@ -240,11 +261,13 @@ class LlmClient:
         return _extract_content(body)
 
 
-def _read_limited(response: httpx.Response) -> bytes:
+def _read_limited(response: httpx.Response, deadline: float | None) -> bytes:
     """按块读取响应体，超过上限立即停止。"""
     chunks: list[bytes] = []
     total = 0
     for chunk in response.iter_bytes():
+        if deadline is not None and time.monotonic() >= deadline:
+            raise LlmTimeoutError("读取模型响应时总时间预算已用尽。")
         total += len(chunk)
         if total > MAX_RESPONSE_BYTES:
             raise LlmResponseTooLargeError(
@@ -258,7 +281,7 @@ def _extract_content(body: bytes) -> str:
     """从 OpenAI-compatible 响应中取出 ``choices[0].message.content``。"""
     try:
         payload = json.loads(body)
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except (ValueError, RecursionError) as exc:
         raise LlmResponseFormatError("模型服务返回的内容不是合法 JSON。") from exc
 
     if not isinstance(payload, dict):

@@ -7,7 +7,7 @@
 
 - 请求校验失败 → 422，附字段级明细（不含用户原始输入）。
 - 已知的 HTTP 异常 → 沿用其状态码，配中文说明。
-- 其他未捕获异常 → 500，只返回通用提示；完整堆栈仅写入服务端日志。
+- 其他未捕获异常 → 500，应用日志仅记录请求方法与异常类型。
 """
 
 from __future__ import annotations
@@ -252,9 +252,8 @@ def register_exception_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(Exception)
     async def _handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
-        # 完整堆栈只写服务端日志；记录方法与路径即可，不记录查询串或请求体
-        # （请求体可能包含用户提交的源代码）。
-        logger.exception("未处理异常：%s %s", request.method, request.url.path)
+        # 异常文本、请求路径或请求体都可能包含用户数据。
+        logger.error("未处理的请求异常：%s %s", request.method, type(exc).__name__)
         return _error_json_response(
             status_code=500,
             code=ErrorCode.INTERNAL_ERROR,

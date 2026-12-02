@@ -16,9 +16,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import codecs
 from pathlib import Path
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 from httpx import Response
@@ -512,3 +514,31 @@ def test_scan_response_has_no_internal_details() -> None:
 
     for leaked in ("traceback", "c:\\", "site-packages", "api_key"):
         assert leaked not in text
+
+
+@pytest.mark.parametrize("encoding", ["utf-8-sig", "utf-16"])
+@pytest.mark.parametrize("text", ["x\x00y", "\x01" * 10 + "content"])
+def test_bom_and_paste_share_text_checks(encoding: str, text: str) -> None:
+    assert _upload(text.encode(encoding)).status_code == 422
+    assert client.post(SCAN_URL, json={"source_code": text}).status_code == 422
+
+
+def test_upload_keeps_extension_as_actual_language_source() -> None:
+    body = _upload(b"x = 3").json()
+    assert body["features"]["language_source"] == "extension"
+
+
+def test_chunked_upload_stops_before_reading_the_rest(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(settings, "max_upload_size_bytes", 8)
+    async def chunks():
+        yield b'--test\r\nContent-Disposition: form-data; name="file"; filename="x.py"\r\n\r\n'
+        yield b"0123456789abcdef"
+        pytest.fail("超限后继续读取了上传流")
+
+    async def submit():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://testserver") as api:
+            return await api.post(UPLOAD_URL, content=chunks(),
+                                  headers={"Content-Type": "multipart/form-data; boundary=test"})
+    response = asyncio.run(submit())
+    assert response.status_code == 413
+    assert response.json()["error"]["code"] == "input_too_large"

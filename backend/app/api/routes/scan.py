@@ -24,6 +24,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import ValidationError
+from starlette.concurrency import run_in_threadpool
+
+from app.core.upload_route import UploadRoute
 
 from app.core.config import settings
 from app.core.errors import ApiError, build_validation_details
@@ -32,7 +35,6 @@ from app.core.uploads import (
     decode_source_bytes,
     ensure_supported_extension,
     ensure_within_char_limit,
-    language_for_extension,
 )
 from app.schemas.enums import ErrorCode
 from app.schemas.errors import ErrorDetail
@@ -41,12 +43,8 @@ from app.services.history_service import save_scan
 from app.services.scan_service import run_scan
 
 router = APIRouter(tags=["scan"], dependencies=[Depends(enforce_origin)])
+upload_router = APIRouter(route_class=UploadRoute)
 
-#: 读取上传内容时的分块大小。
-#: 取 64 KB 是一个折中：足够摊薄每次 await 的开销，又不会让单次分配过大。
-_READ_CHUNK_SIZE = 64 * 1024
-
-#: 两条接口共用的错误响应说明，写进 OpenAPI，方便在 /docs 中直接看到失败形态。
 _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
     413: {"description": "提交内容超过大小限制"},
     415: {"description": "文件类型不受支持"},
@@ -78,12 +76,21 @@ def scan_code(request: ScanRequest) -> ScanResponse:
     扫描完成后尝试写入历史。写入失败（磁盘、数据库或版本问题）只会记录
     一条不含源码的服务端日志，**不影响本次响应**。
     """
-    response = run_scan(request)
-    save_scan(response, filename=request.filename)
+    return _scan_and_save(request)
+
+
+def _scan_and_save(request: ScanRequest, source_encoding: str | None = None) -> ScanResponse:
+    response = run_scan(request, source_encoding=source_encoding)
+    if not settings.history_enabled:
+        response.history_status = "disabled"
+    elif save_scan(response, filename=request.filename, source_code=request.source_code):
+        response.history_status = "saved"
+    else:
+        response.history_status = "failed"
     return response
 
 
-@router.post(
+@upload_router.post(
     "/scan/upload",
     response_model=ScanResponse,
     summary="上传单个代码文件扫描",
@@ -105,16 +112,17 @@ async def scan_upload(
         Form(
             description=(
                 "是否启用 LLM 分析；服务端 LLM_ENABLED=false 或缺少配置时"
-                "会在 analyzer_status 中报 unavailable"
+                "会分别报告 skipped 或 unavailable"
             )
         ),
     ] = False,
 ) -> ScanResponse:
     """校验上传文件并返回与 `/scan` 一致的响应。"""
     filename = _require_filename(file)
-    extension = ensure_supported_extension(filename)
+    ensure_supported_extension(filename)
 
-    data = await _read_limited(file)
+    # UploadRoute 已在 multipart 接收期间检查字节数。
+    data = await file.read()
     source_code, source_encoding = decode_source_bytes(data)
     # 字节数没超不代表字符数没超：1 MB 的 ASCII 文件有 100 多万字符。
     ensure_within_char_limit(source_code)
@@ -122,13 +130,10 @@ async def scan_upload(
     request = _build_request(
         source_code=source_code,
         filename=filename,
-        extension=extension,
         language=language,
         enable_llm=enable_llm,
     )
-    response = run_scan(request, source_encoding=source_encoding)
-    save_scan(response, filename=request.filename)
-    return response
+    return await run_in_threadpool(_scan_and_save, request, source_encoding)
 
 
 def _require_filename(file: UploadFile) -> str:
@@ -168,46 +173,10 @@ def _require_filename(file: UploadFile) -> str:
     return validated
 
 
-async def _read_limited(file: UploadFile) -> bytes:
-    """分块读取上传内容，累计超过上限立即中止。
-
-    刻意不用 ``await file.read()``：那会把任意大小的内容一次性读进内存，
-    等于把大小限制的决定权交给调用方。这里一旦越界就停止读取，
-    剩余部分不会再进入内存，也不会被继续消费。
-    """
-    chunks: list[bytes] = []
-    total = 0
-
-    while True:
-        chunk = await file.read(_READ_CHUNK_SIZE)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > settings.max_upload_size_bytes:
-            raise ApiError(
-                status_code=413,
-                code=ErrorCode.INPUT_TOO_LARGE,
-                message="上传文件超过大小限制。",
-                details=[
-                    ErrorDetail(
-                        field="file",
-                        message=(
-                            f"文件已超过上限 {settings.max_upload_size_bytes} 字节"
-                            f"（约 {settings.max_upload_size_bytes // 1024} KB），已停止读取。"
-                        ),
-                    )
-                ],
-            )
-        chunks.append(chunk)
-
-    return b"".join(chunks)
-
-
 def _build_request(
     *,
     source_code: str,
     filename: str,
-    extension: str,
     language: str | None,
     enable_llm: bool,
 ) -> ScanRequest:
@@ -222,7 +191,7 @@ def _build_request(
         return ScanRequest(
             source_code=source_code,
             # 优先采用调用方显式指定的语言，否则按扩展名推断。
-            language=language or language_for_extension(extension),
+            language=language,
             filename=filename,
             analysis_options=AnalysisOptions(enable_llm=enable_llm),
         )
@@ -233,3 +202,6 @@ def _build_request(
             message="上传内容校验未通过，请检查文件与表单参数。",
             details=build_validation_details(exc),
         ) from exc
+
+
+router.include_router(upload_router)

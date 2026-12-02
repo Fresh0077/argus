@@ -22,7 +22,7 @@ from app.analyzers.http_request.llm_parser import (
     RequestLlmOutputError,
     parse_request_llm_output,
 )
-from app.core.config import Settings
+from app.core.config import Settings, settings
 from app.main import app
 from app.schemas.enums import AnalyzerState, FindingSource, Severity
 from app.schemas.finding import Finding
@@ -181,6 +181,7 @@ def test_llm_success_after_confirmation(
         captured.update(kwargs)
         return RequestLlmOutcome(
             state=AnalyzerState.SUCCESS,
+            attempted=True,
             findings=[
                 make_llm_finding(
                     vulnerability_type="suspicious_payload_pattern",
@@ -221,6 +222,7 @@ def test_llm_failure_returns_partial_without_findings(
         lambda *args, **kwargs: RequestLlmOutcome(
             state=AnalyzerState.FAILED,
             reason="模型调用失败：测试原因。",
+            attempted=True,
         ),
     )
     preview_body = preview(RAW_WITH_SECRET)
@@ -516,3 +518,110 @@ def test_detector_wraps_untrusted_request_and_returns_findings() -> None:
     assert "不可信数据" in system
     assert "<request-" in user
     assert "GET /search?q=hello HTTP/1.1" in user
+
+
+@pytest.mark.parametrize("confirmation", ["server", "identical", "edited"])
+def test_complete_preview_and_model_prompt_respect_redaction(
+    monkeypatch: pytest.MonkeyPatch, confirmation: str
+) -> None:
+    raw = (
+        "POST /before?token=query-private HTTP/1.1\n"
+        "Content-Type: application/json; note=header-private\n\n"
+        '{\n  "p\\u0061ssword":\n  {"parts": ["object-private"]},\n'
+        '  "password": ["array-private"],\n  "public": "visible"\n}'
+    )
+    fake = FakeCompleter('{"findings":[]}')
+    def detect(text: str, **meta: Any) -> RequestLlmOutcome:
+        return detect_request_llm_findings(text, **meta, client=fake, config=make_config())
+
+    monkeypatch.setattr(request_audit_service, "detect_request_llm_findings", detect)
+    initial = preview(raw)
+    assert not fake.calls
+    clean = initial["redacted_request"]
+    assert clean.count("\n") == raw.count("\n")
+    assert initial["parsed"]["body"]["content_type"] == "application/json"
+    assert initial["redaction"]["redacted_count"] == 4
+    payload = {"raw_request": raw, "confirm_send": True,
+               "preview_fingerprint": initial["preview_fingerprint"]}
+    if confirmation == "identical":
+        payload["redacted_request"] = clean
+    elif confirmation == "edited":
+        clean = "PUT /reviewed HTTP/1.0\nContent-Type: text/plain\n\nreviewed"
+        payload.update(redacted_request=clean, preview_fingerprint=hashlib.sha256(clean.encode()).hexdigest())
+
+    result = client.post(AUDIT_URL, json=payload)
+    assert result.status_code == 200
+    body = result.json()
+    assert body["edited"] is (confirmation == "edited")
+    assert body["redaction"] == initial["redaction"]
+    assert body["status"] == "completed" and body["llm_invoked"] is True
+    assert body["llm_input"]["included_lines"] == body["parsed"]["line_count"]
+    assert len(fake.calls) == 1
+    system, user = fake.calls[0]
+    observable = json.dumps(initial) + result.text + system + user
+    for secret in ("query-private", "header-private", "object-private", "array-private"):
+        assert secret not in observable
+    if confirmation == "edited":
+        assert body["parsed"]["path"] == "/reviewed"
+        assert body["parsed"]["method"] == "PUT"
+        assert "请求方法：PUT" in user and "Content-Type：text/plain" in user
+        assert "/before" not in user and "application/json" not in user
+    else:
+        assert "visible" in user and "<REDACTED>" in user
+
+
+def test_invalid_json_is_withheld_without_losing_line_numbers() -> None:
+    raw = 'POST / HTTP/1.1\nContent-Type: application/json\n\n{"password":\n"invalid-private"'
+    initial = preview(raw)
+    assert "invalid-private" not in json.dumps(initial)
+    assert initial["redacted_request"].count("\n") == raw.count("\n")
+    assert initial["redaction"]["categories"] == ["body:invalid-json"]
+
+
+def test_request_evidence_must_be_visible_inside_clipped_first_line() -> None:
+    request = "GET /" + "a" * 150 + "hidden-suffix HTTP/1.1\n\n"
+    item = json.loads(model_output())["findings"][0]
+    item["evidence"] = "hidden-suffix"
+    fake = FakeCompleter(json.dumps({"findings": [item]}))
+    outcome = detect_request_llm_findings(
+        request, method="GET", http_version="HTTP/1.1", scheme=None, content_type=None,
+        body_kind="none", client=fake, config=make_config(llm_max_input_chars=32),
+    )
+    assert outcome.state is AnalyzerState.FAILED and outcome.attempted
+    assert outcome.coverage.included_lines == 1 and outcome.coverage.last_line_chars < 32
+    assert "hidden-suffix" not in fake.calls[0][1]
+
+
+def test_unexpected_model_exception_reports_attempt_without_echo() -> None:
+    class BrokenCompleter:
+        def complete(self, system: str, user: str) -> str:
+            raise RuntimeError("private provider message")
+
+    outcome = detect_request_llm_findings(
+        RAW_CLEAN, method="GET", http_version="HTTP/1.1", scheme=None, content_type=None,
+        body_kind="none", client=BrokenCompleter(), config=make_config(),
+    )
+    assert outcome.attempted and outcome.state is AnalyzerState.FAILED
+    assert "private provider message" not in outcome.reason
+
+
+def test_edits_can_confirm_an_expanded_automatic_preview(monkeypatch: pytest.MonkeyPatch) -> None:
+    raw = "GET /?" + "&".join(["token=x"] * 630) + " HTTP/1.1\nHost: one\n\n"
+    monkeypatch.setattr(settings, "max_http_request_chars", len(raw))
+    initial = preview(raw)
+    clean = initial["redacted_request"]
+    assert len(clean.split()[1]) > 8192 and len(clean) > len(raw)
+    for text in (clean, clean.replace("Host: one", "Host: two")):
+        result = client.post(AUDIT_URL, json={"raw_request": raw, "redacted_request": text,
+            "confirm_send": True, "preview_fingerprint": hashlib.sha256(text.encode()).hexdigest()})
+        assert result.status_code == 200
+        assert result.json()["edited"] is (text != clean)
+    assert client.post(AUDIT_URL, json={"raw_request": raw, "redacted_request": clean + "X",
+                                       "confirm_send": True}).status_code == 422
+
+
+def test_evidence_cannot_supply_an_orphan_end_line() -> None:
+    item = json.loads(model_output())["findings"][0]
+    item["line_start"] = None
+    with pytest.raises(RequestLlmOutputError):
+        parse_request_llm_output(json.dumps({"findings": [item]}), redacted_request=RAW_CLEAN)

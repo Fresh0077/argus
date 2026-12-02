@@ -134,6 +134,7 @@ def test_llm_timeout_is_limited_by_remaining_budget(
 
     def fake_llm(*args: object, **kwargs: object) -> LlmOutcome:
         captured["timeout"] = kwargs.get("timeout_seconds")  # type: ignore[assignment]
+        captured["total"] = kwargs.get("total_timeout_seconds")  # type: ignore[assignment]
         return LlmOutcome(state=AnalyzerState.SUCCESS)
 
     monkeypatch.setattr(scan_service, "detect_llm_findings", fake_llm)
@@ -148,7 +149,7 @@ def test_llm_timeout_is_limited_by_remaining_budget(
     timeout = captured["timeout"]
     assert timeout is not None
     assert 0 < timeout <= 1.0
-    assert timeout < 30.0
+    assert captured["total"] == timeout
 
 
 def test_llm_timeout_keeps_configured_value_when_budget_is_ample(
@@ -160,6 +161,7 @@ def test_llm_timeout_keeps_configured_value_when_budget_is_ample(
 
     def fake_llm(*args: object, **kwargs: object) -> LlmOutcome:
         captured["timeout"] = kwargs.get("timeout_seconds")  # type: ignore[assignment]
+        captured["total"] = kwargs.get("total_timeout_seconds")  # type: ignore[assignment]
         return LlmOutcome(state=AnalyzerState.SUCCESS)
 
     monkeypatch.setattr(scan_service, "detect_llm_findings", fake_llm)
@@ -171,6 +173,7 @@ def test_llm_timeout_keeps_configured_value_when_budget_is_ample(
         )
     )
     assert captured["timeout"] == 30.0
+    assert 30.0 < captured["total"] <= 60.0
 
 
 def test_clean_code_can_return_no_findings(monkeypatch: pytest.MonkeyPatch) -> None:

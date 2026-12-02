@@ -75,7 +75,8 @@ def run_scan(
                     features.language,
                     features=features,
                     client=llm_client,
-                    timeout_seconds=_llm_request_timeout(remaining),
+                    timeout_seconds=min(settings.llm_timeout_seconds, remaining),
+                    total_timeout_seconds=remaining,
                 )
             except Exception as exc:  # noqa: BLE001 - 分析器不得拖垮整次扫描
                 llm_error = _unexpected_reason("LLM", exc)
@@ -110,6 +111,7 @@ def run_scan(
         analyzer_status=analyzer_status,
         source_encoding=source_encoding,
         features=features,
+        llm_input=llm_outcome.coverage if llm_outcome else None,
     )
 
 
@@ -189,7 +191,7 @@ def _llm_status(
         name=AnalyzerName.LLM,
         state=outcome.state,
         reason=outcome.reason,
-        duration_ms=duration_ms,
+        duration_ms=duration_ms if outcome.state in {AnalyzerState.SUCCESS, AnalyzerState.FAILED} else None,
         findings_count=len(outcome.findings),
     )
 
@@ -206,8 +208,3 @@ def _deadline_reason(analyzer: str) -> str:
 def _unexpected_reason(analyzer: str, exc: Exception) -> str:
     """未预期异常的对外原因；不包含异常原文，避免泄漏内部细节。"""
     return f"{analyzer} 分析过程中出现未预期错误（{type(exc).__name__}）。"
-
-
-def _llm_request_timeout(remaining: float) -> float:
-    """LLM 单次请求超时：不超过配置值，也不超过剩余预算。"""
-    return max(0.1, min(settings.llm_timeout_seconds, remaining))

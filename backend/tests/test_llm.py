@@ -722,7 +722,7 @@ def test_detector_maps_timeout() -> None:
     )
     assert outcome.state is AnalyzerState.FAILED
     assert "超时" in (outcome.reason or "")
-    assert "已重试 2 次" in (outcome.reason or "")
+    assert "最多重试 2 次" in (outcome.reason or "")
 
 
 def test_detector_maps_rate_limit() -> None:
@@ -903,3 +903,53 @@ def test_scan_llm_never_sees_api_key_in_prompt(monkeypatch: pytest.MonkeyPatch) 
     system, user = client.calls[0]
     assert "test-key" not in system
     assert "test-key" not in user
+
+
+def test_source_evidence_and_lines_use_only_model_visible_text() -> None:
+    source = "x" * 120 + "hidden-suffix\nnext-line"
+    fake = _FakeCompleter(_raw([_item(line_start=1, line_end=1), _item(line_start=2, line_end=2)]))
+    outcome = detect_llm_findings(source, "python", client=fake, config=_settings(llm_max_input_chars=32))
+    assert outcome.state is AnalyzerState.SUCCESS
+    assert len(outcome.findings) == 1
+    assert outcome.findings[0].evidence == source[:outcome.coverage.last_line_chars]
+    assert outcome.coverage.included_lines == 1
+    assert "hidden-suffix" not in fake.calls[0][1] and "next-line" not in fake.calls[0][1]
+
+
+def test_distinct_unlocated_findings_of_same_type_survive() -> None:
+    first = _item(line_start=None, line_end=None)
+    second = {**first, "title": "另一个上下文风险"}
+    findings = parse_llm_output(_raw([first, second, first]), LineIndex(SOURCE)).findings
+    assert len(findings) == 2
+    assert len({finding.id for finding in findings}) == 2
+
+
+@pytest.mark.parametrize("url", ["https://", "https://host.invalid:invalid", "https://user@host.invalid/v1"])
+def test_malformed_provider_configuration_does_not_escape_detector(url: str) -> None:
+    outcome = detect_llm_findings(SOURCE, "python", config=_settings(llm_base_url=url))
+    assert outcome.state is AnalyzerState.UNAVAILABLE and outcome.coverage is None
+
+
+@pytest.mark.parametrize("body", [b"[]", b"null", b"0"])
+def test_non_object_provider_response_is_a_format_error(body: bytes) -> None:
+    with _client(lambda request: httpx.Response(200, content=body)) as client:
+        with pytest.raises(LlmResponseFormatError):
+            client.complete("system", "user")
+
+
+def test_retry_does_not_sleep_or_call_again_outside_total_budget() -> None:
+    calls = []
+    def limited(request: httpx.Request) -> httpx.Response:
+        calls.append(request)
+        return httpx.Response(429)
+
+    sleeps = []
+    with LlmClient(
+        base_url="https://llm.test/v1", api_key="synthetic", model="test", timeout_seconds=30,
+        max_output_tokens=100, max_retries=2, total_timeout_seconds=0.2,
+        transport=httpx.MockTransport(limited), sleep=sleeps.append,
+    ) as client:
+        with pytest.raises(LlmTimeoutError):
+            client.complete("system", "user")
+    assert len(calls) == 1 and sleeps == []
+    assert 0 < calls[0].extensions["timeout"]["read"] <= 0.2

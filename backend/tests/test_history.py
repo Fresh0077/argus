@@ -333,6 +333,7 @@ def test_scan_writes_history_and_api_round_trip(history_db: Path) -> None:
     )
     assert scan_response.status_code == 200
     scan_body = scan_response.json()
+    assert scan_body["history_status"] == "saved"
     scan_id = scan_body["scan_id"]
 
     list_response = client.get(HISTORY_URL)
@@ -451,3 +452,37 @@ def test_history_responses_do_not_contain_source_body(history_db: Path) -> None:
 
     assert marker not in client.get(HISTORY_URL).text
     assert marker not in client.get(f"{HISTORY_URL}/{scan_id}").text
+
+
+def test_failed_or_disabled_history_is_visible_in_scan_response(history_db: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    history_db.mkdir(parents=True)
+    response = client.post(SCAN_URL, json={"source_code": "x = 1"})
+    assert response.status_code == 200 and response.json()["history_status"] == "failed"
+    monkeypatch.setattr(settings, "history_enabled", False)
+    assert client.post(SCAN_URL, json={"source_code": "x = 1"}).json()["history_status"] == "disabled"
+
+
+def test_credentials_are_filtered_on_write_and_legacy_export(history_db: Path) -> None:
+    secret = "synthetic-private-value"
+    source = SQL_SAMPLE + "a" * 50000 + "\n" + f'api_key = "{secret}"'
+    scan = make_scan(source)
+    finding = scan.findings[0].model_copy(update={
+        "evidence": f'api_key = "{secret}"',
+        "description": f"Keep ordinary explanation. It repeated {secret}.",
+    })
+    scan.findings = [finding]
+    assert save_scan(scan, filename="demo.py", source_code=source)
+    assert secret in scan.findings[0].description
+    with sqlite3.connect(history_db) as db:
+        stored = db.execute("SELECT findings_json FROM scan_history").fetchone()[0]
+        assert secret not in stored
+        assert "Keep ordinary explanation." in stored
+        assert get_history(scan.scan_id).findings[0].evidence == json.loads(stored)[0]["evidence"]
+        legacy = json.dumps([finding.model_dump(mode="json")])
+        db.execute("UPDATE scan_history SET findings_json = ?", (legacy,))
+    for suffix in ("", "/report?format=json", "/report?format=markdown"):
+        response = client.get(f"{HISTORY_URL}/{scan.scan_id}{suffix}")
+        assert response.status_code == 200
+        assert secret not in response.text and "Keep ordinary explanation" in response.text
+    with sqlite3.connect(history_db) as db:
+        assert db.execute("SELECT findings_json FROM scan_history").fetchone()[0] == legacy

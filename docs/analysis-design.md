@@ -64,8 +64,8 @@ HTTP 请求包审计是独立入口：
 
 模型输出先经 `LlmFinding`（`extra="forbid"`）严格校验，再转换成 `Finding`：
 
-- 行号必须落在源码范围内，越界丢弃，不钳制；
-- 证据按行号从源码截取，不直接采用模型给的片段；
+- 行号必须落在本次提供给模型的窗口内。源码证据来自可见的行文本，超长首行只取实际发送的前缀。
+- 同类同起始行的源码发现去重。缺少行号时保留彼此独立的发现，证据为空。
 - 类别必须是受控词表；
 - 非法 JSON、空内容、全部条目不合格分别报失败；
 - `confidence` 是模型自评，不是漏洞概率。
@@ -86,6 +86,8 @@ HTTP 请求包审计是独立入口：
 - `findings`、`summary`、`duration_ms`；
 - `analyzer_status`：语言识别、特征提取、LLM；
 - `features`：完整的特征提取结果；
+- `llm_input` 记录正文覆盖行数与截断位置，未准备模型输入时为 `null`。
+- `history_status` 区分 `saved`、`disabled` 和 `failed`，实时导出只对写入成功的扫描开放。
 - `disclaimer`。
 
 `status=completed` 要求所有分析器成功；LLM 未启用或失败时为 `partial`。
@@ -106,7 +108,7 @@ HTTP 请求包审计是独立入口：
 - 解析 HTTP/1.x 文本报文，保留真实行号；
 - 自动脱敏 Authorization、Cookie、敏感参数与已知令牌；
 - 预览可编辑，编辑后前端重新计算 SHA-256；
-- 用户确认后，服务端以提交的 `redacted_request` 为准调用 LLM；
+- 未编辑时使用服务端指纹，编辑稿需另算指纹。手动确认后从选定文本生成解析摘要、模型元数据和编号文本窗口。
 - 不重放请求、不访问目标、不写历史或报告。
 
 详见 [`request-audit.md`](request-audit.md)。

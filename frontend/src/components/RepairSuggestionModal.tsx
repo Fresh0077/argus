@@ -32,9 +32,9 @@ function suggestedFileName(filename: string | null): string {
   const base = filename?.trim() || 'argus-fixed.txt';
   const dot = base.lastIndexOf('.');
   if (dot > 0) {
-    return `${base.slice(0, dot)}.fixed${base.slice(dot)}`;
+    return `${base.slice(0, dot)}.fragment${base.slice(dot)}`;
   }
-  return `${base}.fixed.txt`;
+  return `${base}.fragment.txt`;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -157,7 +157,7 @@ export default function RepairSuggestionModal({
 
       <section className="detail-section">
         <Typography.Text strong>差异预览</Typography.Text>
-        <RepairDiffView diff={suggestion.diff} />
+        <RepairDiffView diff={suggestion.diff} excerptStart={suggestion.excerpt_line_start} />
       </section>
 
       <section className="detail-section">
@@ -221,7 +221,7 @@ export default function RepairSuggestionModal({
           disabled={!suggestion || loading}
           onClick={handleDownload}
         >
-          下载为新文件
+          下载替换片段
         </Button>,
       ]}
     >

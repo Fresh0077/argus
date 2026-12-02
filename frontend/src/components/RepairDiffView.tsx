@@ -31,7 +31,7 @@ function classify(line: string): DiffLineKind {
  * 行号来自 hunk 头；新增行只有新行号，删除行只有旧行号，
  * 这样不会把 diff 的物理行号误当成源码行号。
  */
-function withLineNumbers(diff: string): DiffLine[] {
+function withLineNumbers(diff: string, excerptStart: number): DiffLine[] {
   let oldNumber = 0;
   let newNumber = 0;
 
@@ -41,8 +41,8 @@ function withLineNumbers(diff: string): DiffLine[] {
     if (kind === 'hunk') {
       const match = line.match(/^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
       if (match) {
-        oldNumber = Number(match[1]);
-        newNumber = Number(match[2]);
+        oldNumber = excerptStart - 1 + Number(match[1]);
+        newNumber = excerptStart - 1 + Number(match[2]);
       }
       return { kind, oldNumber: null, newNumber: null, text: line };
     }
@@ -76,7 +76,7 @@ function withLineNumbers(diff: string): DiffLine[] {
  *
  * 只做展示与着色，不解析、不执行补丁；内容全部由 React 转义。
  */
-export default function RepairDiffView({ diff }: { diff: string }) {
+export default function RepairDiffView({ diff, excerptStart }: { diff: string; excerptStart: number }) {
   if (!diff.trim()) {
     return (
       <Typography.Text type="secondary">
@@ -87,7 +87,7 @@ export default function RepairDiffView({ diff }: { diff: string }) {
 
   return (
     <pre className="repair-diff" aria-label="修复差异">
-      {withLineNumbers(diff).map((line, index) => (
+      {withLineNumbers(diff, excerptStart).map((line, index) => (
         <div
           key={`${index}-${line.kind}`}
           className={`repair-diff__line repair-diff__line--${line.kind}`}

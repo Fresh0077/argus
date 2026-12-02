@@ -81,6 +81,32 @@ def test_repair_rejects_disallowed_origin_before_llm_call() -> None:
     assert response.json()["error"]["code"] == ErrorCode.FORBIDDEN.value
 
 
+def test_host_is_checked_even_without_origin_and_on_reads() -> None:
+    for path in ("/api/v1/history", "/docs", "/api/v1/health"):
+        assert client.get(path, headers={"Host": "untrusted.invalid"}).status_code == 403
+    assert client.post(SCAN_URL, json=SCAN_BODY, headers={
+        "Host": "untrusted.invalid", "Origin": "http://untrusted.invalid"
+    }).status_code == 403
+
+
+def test_same_origin_compares_scheme_and_effective_port() -> None:
+    assert client.post(SCAN_URL, json=SCAN_BODY, headers={"Origin": "http://testserver:80"}).status_code == 200
+    for origin in ("https://testserver", "http://testserver:81", "http://testserver@untrusted.invalid"):
+        assert client.post(SCAN_URL, json=SCAN_BODY, headers={"Origin": origin}).status_code == 403
+
+
+def test_api_docs_reference_only_local_assets() -> None:
+    import re
+
+    for path in ("/docs", "/redoc"):
+        html = client.get(path)
+        assert html.status_code == 200
+        for asset in re.findall(r'(?:src|href)="([^"]+)"', html.text):
+            assert asset.startswith("/") and not asset.startswith("//")
+            assert client.get(asset).status_code == 200
+    assert '"validatorUrl": null' in client.get("/docs").text
+
+
 def test_delete_history_rejects_disallowed_origin() -> None:
     response = client.delete(
         f"/api/v1/history/{'0' * 32}",

@@ -32,6 +32,7 @@ from app.llm.errors import (
 from app.schemas.enums import AnalyzerState
 from app.schemas.features import FeatureExtractionResult
 from app.schemas.finding import Finding
+from app.schemas.scan import ModelInputCoverage
 
 #: ``analyzer_status.reason`` 的长度上限。
 _MAX_REASON_CHARS = 500
@@ -54,6 +55,7 @@ class LlmOutcome:
 
     #: 非 success 状态的原因；成功时为 ``None``。
     reason: str | None = None
+    coverage: ModelInputCoverage | None = None
 
 
 def detect_llm_findings(
@@ -64,6 +66,7 @@ def detect_llm_findings(
     client: Completer | None = None,
     config: Settings | None = None,
     timeout_seconds: float | None = None,
+    total_timeout_seconds: float | None = None,
 ) -> LlmOutcome:
     """调用模型分析代码，返回统一的发现与状态。
 
@@ -75,6 +78,7 @@ def detect_llm_findings(
         config: 测试注入用的配置；``None`` 时使用全局配置。
         timeout_seconds: 本次请求的超时上限；``None`` 表示使用
             ``LLM_TIMEOUT_SECONDS``。编排层在扫描预算不足时传入更小的值。
+        total_timeout_seconds: 所有尝试和退避共用的剩余扫描预算。
 
     返回：
         ``LlmOutcome``。本函数不抛异常——所有可预见的失败都变成状态与原因。
@@ -101,6 +105,7 @@ def detect_llm_findings(
         # 编排层可能传入一个压缩后的预算；下限 0.1 秒避免 httpx 收到非正数超时。
         request_timeout = max(0.1, min(cfg.llm_timeout_seconds, timeout_seconds))
 
+    coverage = None
     owns_client = client is None
     active: Completer
     if client is None:
@@ -112,6 +117,7 @@ def detect_llm_findings(
                 timeout_seconds=request_timeout,
                 max_output_tokens=cfg.llm_max_output_tokens,
                 max_retries=cfg.llm_max_retries,
+                total_timeout_seconds=total_timeout_seconds,
             )
         except LlmConfigurationError as exc:
             return LlmOutcome(
@@ -135,17 +141,20 @@ def detect_llm_findings(
                 reason=_truncate(f"LLM 配置不合法：{exc}"),
             )
 
+        coverage = prompt.window.coverage
         raw = active.complete(prompt.system, prompt.user)
-        parsed = parse_llm_output(raw, index)
-        return LlmOutcome(state=AnalyzerState.SUCCESS, findings=parsed.findings)
+        parsed = parse_llm_output(raw, prompt.window.lines)
+        return LlmOutcome(state=AnalyzerState.SUCCESS, findings=parsed.findings, coverage=coverage)
     except LlmOutputError as exc:
         return LlmOutcome(
             state=AnalyzerState.FAILED,
+            coverage=coverage,
             reason=_truncate(f"模型输出不可用：{exc}"),
         )
     except LlmError as exc:
         return LlmOutcome(
             state=AnalyzerState.FAILED,
+            coverage=coverage,
             reason=_truncate(_failure_reason(exc, cfg, request_timeout)),
         )
     finally:
@@ -160,7 +169,7 @@ def _failure_reason(exc: LlmError, cfg: Settings, timeout_seconds: float) -> str
     ``timeout_seconds`` 是本次请求实际使用的上限，可能小于配置值。
     """
     retry_note = (
-        f"已重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
+        f"最多重试 {cfg.llm_max_retries} 次" if cfg.llm_max_retries > 0 else "未重试"
     )
 
     if isinstance(exc, LlmTimeoutError):

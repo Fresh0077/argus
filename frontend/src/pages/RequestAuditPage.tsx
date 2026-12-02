@@ -122,8 +122,11 @@ export default function RequestAuditPage() {
 
     let fingerprint: string;
     try {
-      fingerprint = await sha256Hex(previewText);
+      fingerprint = previewText === preview.redacted_request
+        ? preview.preview_fingerprint
+        : await sha256Hex(previewText);
     } catch (fingerprintError) {
+      if (abortRef.current !== controller) return;
       abortRef.current = null;
       setLoading(null);
       setError({
@@ -145,7 +148,7 @@ export default function RequestAuditPage() {
       const next = await auditHttpRequest(
         {
           raw_request: rawRequest,
-          redacted_request: previewText,
+          redacted_request: previewText === preview.redacted_request ? undefined : previewText,
           confirm_send: true,
           preview_fingerprint: fingerprint,
         },
@@ -161,11 +164,7 @@ export default function RequestAuditPage() {
         return;
       }
       if (abortRef.current === controller) {
-        // 409 表示预览与当前报文不一致；旧预览不能再用于确认。
-        if (requestError instanceof ApiError && requestError.status === 409) {
-          setPreview(null);
-          setPreviewText('');
-        }
+        // 保留确认稿以便用户继续修订或重新生成预览。
         setError(
           toScanErrorInfo(requestError, {
             fallback: '请求审计失败',
@@ -213,6 +212,7 @@ export default function RequestAuditPage() {
           onAudit={() => {
             void handleAudit();
           }}
+          onEditAgain={() => { setResult(null); setError(null); }}
           onRetry={() => {
             void handlePreview();
           }}

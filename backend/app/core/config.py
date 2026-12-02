@@ -54,6 +54,14 @@ class Settings(BaseSettings):
     # 默认值指向 Vite 开发服务器，使本地开发开箱可用，且不涉及通配符。
     # 留空表示不启用 CORS 中间件。
     cors_allow_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    trusted_hosts: str = "localhost,127.0.0.1,::1"
+
+    @property
+    def trusted_host_names(self) -> frozenset[str]:
+        names = {name.strip().strip("[]").lower() for name in self.trusted_hosts.split(",") if name.strip()}
+        if self.app_host not in {"0.0.0.0", "::"}:
+            names.add(self.app_host.strip("[]").lower())
+        return frozenset(names)
 
     # --- 扫描输入上限与总时限 ---
     # 直接提交的代码文本长度上限（字符）。
@@ -63,7 +71,7 @@ class Settings(BaseSettings):
     #
     # 它是"软"预算：本地语言识别与正则匹配无法中途打断，已经发出的网络请求
     # 也只能靠自身超时结束。因此本值用于两件事——超过后不再启动新的可选分析器，
-    # 以及把 Semgrep / LLM 的本次超时压缩到剩余时间。
+    # 以及将 LLM 调用和重试限制在剩余时间内。
     scan_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     # 单个上传文件大小上限（字节），默认 1 MB。由阶段 5 的上传接口使用。
     max_upload_size_bytes: int = Field(default=1024 * 1024, gt=0)

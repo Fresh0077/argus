@@ -16,20 +16,22 @@
     健康检查   http://127.0.0.1:8000/api/v1/health
 """
 
-from fastapi import FastAPI
+from fastapi_offline import FastAPIOffline
 from fastapi.middleware.cors import CORSMiddleware
 
 from app import __version__
 from app.api.router import api_router
 from app.core.config import settings
 from app.core.errors import register_exception_handlers
+from app.core.security import TrustedHostGuard
 
-app = FastAPI(
+app = FastAPIOffline(
+    swagger_ui_parameters={"validatorUrl": None},
     title="ARGUS API",
     description=(
         "ARGUS 智能代码安全分析平台后端服务。\n\n"
         "**定位说明：** ARGUS 是代码安全分析的辅助工具，不是安全证明工具。"
-        "检测结果来自规则、启发式特征与（可选的）LLM 判断，均可能误报或漏报。"
+        "本地提取代码特征，获授权的 LLM 生成候选发现，结果需人工复核。"
         "未发现漏洞不代表代码绝对安全。\n\n"
         "**安全承诺：** 服务不会执行、编译或导入任何待检测的代码。"
     ),
@@ -48,6 +50,7 @@ if settings.cors_origins:
     )
 
 # 统一错误格式：所有错误响应结构一致，且不向调用方暴露 traceback 或内部细节。
+app.add_middleware(TrustedHostGuard)
 register_exception_handlers(app)
 
 app.include_router(api_router)

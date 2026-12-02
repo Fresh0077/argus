@@ -229,8 +229,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"  评估类别：{', '.join(EVALUATED_TYPES)}")
     print(
-        f"  匹配规则：类别相同且行号差 ≤ {manifest.line_tolerance}；"
-        "线索（untrusted_input_source）不计入指标"
+        f"  匹配规则：类别相同且行号差 ≤ {manifest.line_tolerance}"
     )
     if args.enable_llm:
         print(

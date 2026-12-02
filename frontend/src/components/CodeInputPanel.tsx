@@ -200,7 +200,7 @@ export default function CodeInputPanel({
           </Button>
           {scanning ? (
             <Button size="large" icon={<StopOutlined />} onClick={onCancel}>
-              取消
+              停止等待
             </Button>
           ) : null}
           <Button size="large" icon={<ClearOutlined />} onClick={onClear} disabled={scanning}>

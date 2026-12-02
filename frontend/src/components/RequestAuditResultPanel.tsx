@@ -2,6 +2,7 @@ import { SendOutlined } from '@ant-design/icons';
 import { Alert, Button, Card, Empty, Input, Space, Spin, Typography } from 'antd';
 import type { RequestAuditResponse } from '../types/requestAudit';
 import type { ScanErrorInfo } from '../types/ui';
+import { formatModelCoverage } from '../utils/format';
 import RequestFindingsView from './RequestFindingsView';
 import SeverityStats from './SeverityStats';
 
@@ -15,6 +16,7 @@ interface RequestAuditResultPanelProps {
   enableLlm: boolean;
   onAudit: () => void;
   onRetry: () => void;
+  onEditAgain: () => void;
 }
 
 /** 请求包审计的右侧工作区：脱敏预览、发送确认、审计结果。 */
@@ -27,6 +29,7 @@ export default function RequestAuditResultPanel({
   enableLlm,
   onAudit,
   onRetry,
+  onEditAgain,
 }: RequestAuditResultPanelProps) {
   if (loading !== null) {
     return (
@@ -41,7 +44,7 @@ export default function RequestAuditResultPanel({
     );
   }
 
-  if (error) {
+  if (error && !response) {
     return (
       <Card className="panel-card">
         <Alert
@@ -80,13 +83,21 @@ export default function RequestAuditResultPanel({
 
   return (
     <Space direction="vertical" size="middle" className="request-audit-result">
+      {error ? <Alert type="error" showIcon message={error.title} description={error.message} /> : null}
+      <Card className="panel-card" title={response.preview_only ? '初始预览摘要' : '确认稿摘要'}>
+        <Space direction="vertical" size="small">
+          <Typography.Text>{response.parsed.method} · {response.parsed.http_version} · {response.parsed.header_count} 个请求头 · {response.parsed.parameter_count} 个参数 · 正文 {response.parsed.body.kind}</Typography.Text>
+          <Typography.Text>自动脱敏 {response.redaction.redacted_count} 处{response.redaction.categories.length ? `（${response.redaction.categories.join('、')}）` : ''}</Typography.Text>
+          <Typography.Text>{(response.edited || (response.preview_only && previewText !== response.redacted_request)) ? '预览已手动编辑' : '使用自动脱敏预览'}</Typography.Text>
+        </Space>
+      </Card>
       <Card
         className="panel-card"
-        title={response.preview_only ? '脱敏预览' : '实际发送的报文'}
+        title={response.preview_only ? '脱敏预览' : '本次确认的报文'}
         extra={
           response.preview_only ? (
             <Typography.Text type="secondary" className="request-audit__meta">
-              {previewText.split(/\r?\n/).length} 行 · 可编辑
+              {previewText.replace(/\r?\n$/, '').split(/\r?\n/).length} 行 · 可编辑
             </Typography.Text>
           ) : null
         }
@@ -101,7 +112,7 @@ export default function RequestAuditResultPanel({
             aria-label="脱敏预览，可编辑"
           />
         ) : (
-          <pre className="request-preview" aria-label="实际发送给 LLM 的脱敏报文">
+          <pre className="request-preview" aria-label="本次确认的报文">
             {response.redacted_request}
           </pre>
         )}
@@ -112,7 +123,7 @@ export default function RequestAuditResultPanel({
           <Card className="panel-card" title="发送确认">
             <Space direction="vertical" size="middle" className="request-audit__confirm">
               <Typography.Text type="secondary">
-                将把上方脱敏后的报文发送给第三方 LLM。
+                请核对剩余敏感内容。确认后，将按模型输入上限发送上方文本。
               </Typography.Text>
               <Button
                 type="primary"
@@ -128,11 +139,14 @@ export default function RequestAuditResultPanel({
           </Card>
         ) : (
           <Typography.Text type="secondary" className="request-audit__no-llm">
-            未开启 LLM 分析，当前仅完成解析与脱敏。
+            本次仅完成解析与脱敏。开启 LLM 并确认发送后才会产生审计发现。
           </Typography.Text>
         )
       ) : (
-        <AuditResultCard response={response} />
+        <>
+          <AuditResultCard response={response} />
+          <Button onClick={onEditAgain}>返回编辑预览</Button>
+        </>
       )}
     </Space>
   );
@@ -154,16 +168,25 @@ function AuditResultCard({ response }: { response: RequestAuditResponse }) {
         />
       ) : null}
 
-      <SeverityStats counts={response.summary.severity_counts} />
-      <RequestFindingsView
-        findings={response.findings}
-        repairContext={{
-          sourceCode: response.redacted_request,
-          language: 'http',
-          filename: 'request.http',
-        }}
-      />
-
+      <Typography.Paragraph>
+        {response.llm_invoked
+          ? response.status === 'completed' ? '模型已完成审计。' : '已尝试调用模型，未取得有效结果。'
+          : '本次没有调用模型。'}
+        {response.llm_input ? ` 本次模型输入范围：${formatModelCoverage(response.llm_input)}。` : ''}
+      </Typography.Paragraph>
+      {response.status === 'completed' ? (
+        <>
+          <SeverityStats counts={response.summary.severity_counts} />
+          <RequestFindingsView
+            findings={response.findings}
+            repairContext={{
+              sourceCode: response.redacted_request,
+              language: 'http',
+              filename: 'request.http',
+            }}
+          />
+        </>
+      ) : null}
       <Typography.Paragraph type="secondary" className="scan-result__disclaimer">
         {response.disclaimer}
       </Typography.Paragraph>

@@ -45,7 +45,7 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
         "调用 LLM 前必须先以 `preview_only=true` 获取脱敏预览，"
         "再携带 `confirm_send=true` 与 `preview_fingerprint` 发起正式审计。"
         "如需手动修改，可在正式审计时提交 `redacted_request`，"
-        "服务端会以这段文本为准，不再重新脱敏。"
+        "服务端核对确认稿指纹，按模型输入上限发送其中的内容。"
         "原始报文不会写入历史或数据库。\n\n"
         "请求包审计只保留 LLM 这一路分析：预览阶段只解析与脱敏，不产生发现；"
         "正式审计只有在你确认预览后才会调用 LLM；LLM 未配置或调用失败时，"

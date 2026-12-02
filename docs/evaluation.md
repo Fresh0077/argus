@@ -49,14 +49,17 @@
 
 - **precision** = TP / (TP + FP)
 - **recall** = TP / (TP + FN)
-- **F1** = 2PR / (P + R)
+- **F1** = 2TP / (2TP + FP + FN)。仅当该分母为零时记为未定义。TP 为零且存在 FP 或 FN 时为 0。
 - 安全/普通样例的误报计入 precision；
 - LLM 未成功分析的样例**不进入分母**，不会被当成“没发现问题”。
 
 ## 5. 运行方式
 
 ```powershell
-# 在 backend/ 目录下
+# 在 backend/ 目录下，默认只检查样例，不调用 LLM
+.\.venv\Scripts\python.exe -m scripts.evaluate
+
+# 显式授权第三方模型后才使用下列命令
 .\.venv\Scripts\python.exe -m scripts.evaluate --enable-llm
 .\.venv\Scripts\python.exe -m scripts.evaluate --enable-llm --json result.json
 ```
@@ -77,4 +80,5 @@
 - 只覆盖五类风险；提示词注入、越权、业务逻辑漏洞等不在指标内。
 - LLM 结果不可复现，同一输入在不同时间可能得到不同结果。
 - 评估脚本不测试服务端实现，只测试“模型是否在正确行号报告正确类别”。
+- 运行器与扫描共用语言识别、特征提取和提示词构造。样例标签仅供事后匹配。
 - 运行 LLM 评估有费用与隐私成本；样例中不得包含真实凭证。

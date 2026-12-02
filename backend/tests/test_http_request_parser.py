@@ -157,6 +157,7 @@ def test_options_asterisk_is_supported() -> None:
         ("GET /only-two\n\n", "三部分"),
         ("123 / HTTP/1.1\n\n", "方法"),
         ("GET / HTTP/1.1.1\n\n", "协议版本"),
+        ("GET / HTTP/2.0\n\n", "协议版本"),
         ("GET / HTTP/1.1\n Host: folded\n\n", "折叠头"),
         ("GET / HTTP/1.1\nBadHeader\n\n", "请求头"),
         ("CONNECT example.com:443 HTTP/1.1\n\n", "目标形式"),

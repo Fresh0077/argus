@@ -19,6 +19,7 @@ from __future__ import annotations
 import codecs
 
 from app.core.config import settings
+from app.core.source_text import validate_text_content
 from app.core.errors import ApiError
 from app.schemas.enums import ErrorCode
 from app.schemas.errors import ErrorDetail
@@ -49,16 +50,6 @@ EXTENSION_LANGUAGE_MAP: dict[str, str] = {
 #: GBK 在后：中文 Windows 下用记事本等工具"另存为"的源码常见此编码，
 #: 若只认 UTF-8，这类文件会被全部拒绝，对课程场景过于苛刻。
 _FALLBACK_ENCODINGS: tuple[str, ...] = ("utf-8", "gbk")
-
-#: 判断"像不像文本"时，允许出现的控制字符（制表、换行、回车、换页、垂直制表）。
-_ALLOWED_CONTROL_CHARS = frozenset("\t\n\r\f\v")
-
-#: 非 ASCII 编码兜底解码后，控制字符占比超过该阈值即判定为二进制内容。
-#:
-#: GBK 的码位范围比 UTF-8 宽松，随机二进制有时能"碰巧"解码成功。
-#: 以 2% 为界：正常源码里几乎不会出现控制字符，而二进制数据会大量出现。
-_CONTROL_CHAR_RATIO_LIMIT = 0.02
-
 
 def supported_extensions_text() -> str:
     """把允许的扩展名渲染成适合放进错误提示的文本，例如 ``.py、.js、.ts``。"""
@@ -148,17 +139,11 @@ def ensure_within_char_limit(text: str) -> None:
         )
 
 
-def _control_char_ratio(text: str) -> float:
-    """返回文本中控制字符所占比例。
-
-    换行、制表等正常排版字符不计入。
-    """
-    if not text:
-        return 0.0
-    suspicious = sum(
-        1 for char in text if char not in _ALLOWED_CONTROL_CHARS and (char < " " or char == "\x7f")
-    )
-    return suspicious / len(text)
+def _checked_text(text: str, encoding: str) -> tuple[str, str]:
+    try:
+        return validate_text_content(text), encoding
+    except ValueError as exc:
+        raise _encoding_error(str(exc)) from None
 
 
 def decode_source_bytes(data: bytes) -> tuple[str, str]:
@@ -171,9 +156,8 @@ def decode_source_bytes(data: bytes) -> tuple[str, str]:
 
     1. 空内容 → 422（在读取字节、判断编码之前先拒绝）。
     2. 有 UTF-8 / UTF-16 BOM 时按 BOM 指定的编码解码，不做兜底猜测。
-    3. 含 NUL 字节 → 直接判定为非文本，不再尝试解码。
-    4. 依次严格尝试 UTF-8、GBK；对 GBK 的结果追加控制字符比例检查，
-       避免二进制内容"碰巧"解码成功后被当成源码分析。
+    3. 无 BOM 时依次严格尝试 UTF-8、GBK。
+    4. 所有解码结果与粘贴源码共用 NUL 和控制字符占比检查。
 
     全程使用 ``errors="strict"``：宁可明确报错，也不产出乱码。
     """
@@ -186,28 +170,17 @@ def decode_source_bytes(data: bytes) -> tuple[str, str]:
         )
 
     if data.startswith(codecs.BOM_UTF8):
-        return _decode_strict(data, "utf-8-sig"), "utf-8-sig"
+        return _checked_text(_decode_strict(data, "utf-8-sig"), "utf-8-sig")
 
     if data.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
-        text = _decode_strict(data, "utf-16")
-        # UTF-32 的 BOM 以 UTF-16 LE 的 BOM 开头，会被误判到这里。
-        # 解码结果里残留 NUL 就说明猜错了编码，宁可拒绝也不返回带 NUL 的文本。
-        if "\x00" in text:
-            raise _encoding_error("文件编码无法识别。")
-        return text, "utf-16"
-
-    # NUL 是二进制内容的强特征，源码文件不应包含它。
-    if b"\x00" in data:
-        raise _encoding_error("文件包含 NUL 字节，看起来不是文本源码。")
+        return _checked_text(_decode_strict(data, "utf-16"), "utf-16")
 
     for encoding in _FALLBACK_ENCODINGS:
         try:
             text = data.decode(encoding, errors="strict")
         except UnicodeDecodeError:
             continue
-        if _control_char_ratio(text) > _CONTROL_CHAR_RATIO_LIMIT:
-            continue
-        return text, encoding
+        return _checked_text(text, encoding)
 
     raise _encoding_error(
         "无法按 UTF-8 或 GBK 解码该文件。请将文件另存为 UTF-8 编码后重试。"

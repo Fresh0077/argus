@@ -34,7 +34,7 @@ MAX_HEADERS = 200
 MAX_TARGET_LENGTH = 8_192
 
 _METHOD_PATTERN = re.compile(r"^[A-Za-z]{1,32}$")
-_HTTP_VERSION_PATTERN = re.compile(r"^HTTP/\d(?:\.\d)?$")
+_HTTP_VERSION_PATTERN = re.compile(r"^HTTP/1\.[0-9]$")
 _ABSOLUTE_TARGET_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*://")
 _HEADER_NAME_PATTERN = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
 
@@ -111,7 +111,7 @@ class RawHttpRequest:
         return [header.value for header in self.headers if header.name.lower() == lowered]
 
 
-def parse_http_request(raw: str, *, max_chars: int) -> RawHttpRequest:
+def parse_http_request(raw: str, *, max_chars: int, max_target_chars: int = MAX_TARGET_LENGTH) -> RawHttpRequest:
     """把原始报文解析为 ``RawHttpRequest``。
 
     参数：
@@ -144,7 +144,7 @@ def parse_http_request(raw: str, *, max_chars: int) -> RawHttpRequest:
             f"请求报文共有 {len(lines)} 行，超过上限 {MAX_REQUEST_LINES} 行。"
         )
 
-    method, target, http_version = _parse_request_line(lines[0])
+    method, target, http_version = _parse_request_line(lines[0], max_target_chars)
     path, query, scheme, authority = _parse_target(target)
 
     separator = _find_header_separator(lines)
@@ -154,6 +154,10 @@ def parse_http_request(raw: str, *, max_chars: int) -> RawHttpRequest:
     body = "\n".join(lines[separator + 1 :])
     body_start_line = separator + 2  # 分隔空行是第 separator+1 行
     content_type = _first_header_value(headers, "content-type")
+    if content_type:
+        content_type = content_type.partition(";")[0].strip().lower()
+        if not re.fullmatch(r"[a-z0-9!#$%&'*+.^_|`~-]+/[a-z0-9!#$%&'*+.^_|`~-]+", content_type):
+            content_type = None
     body_kind, body_json_valid, body_looks_json, body_looks_urlencoded = _classify_body(
         body, content_type
     )
@@ -188,7 +192,7 @@ def parse_http_request(raw: str, *, max_chars: int) -> RawHttpRequest:
     )
 
 
-def _parse_request_line(line: str) -> tuple[str, str, str]:
+def _parse_request_line(line: str, max_target_chars: int) -> tuple[str, str, str]:
     """解析请求行，返回 ``(方法, 目标, 协议版本)``。"""
     if not line.strip():
         raise RequestParseError("请求报文的第一行不能为空。")
@@ -200,12 +204,14 @@ def _parse_request_line(line: str) -> tuple[str, str, str]:
         )
 
     method, target, version = parts
+    if target == "*" and method.upper() != "OPTIONS":
+        raise RequestParseError("仅 OPTIONS 请求支持星号目标。")
     if not _METHOD_PATTERN.fullmatch(method):
         raise RequestParseError("请求方法只能由英文字母组成。")
     if not _HTTP_VERSION_PATTERN.fullmatch(version):
-        raise RequestParseError("协议版本必须形如 HTTP/1.1 或 HTTP/2。")
-    if len(target) > MAX_TARGET_LENGTH:
-        raise RequestParseError(f"请求目标长度超过上限 {MAX_TARGET_LENGTH} 个字符。")
+        raise RequestParseError("请求的协议版本只支持 HTTP/1.x，例如 HTTP/1.1。")
+    if len(target) > max_target_chars:
+        raise RequestParseError(f"请求目标长度超过上限 {max_target_chars} 个字符。")
 
     return method.upper(), target, version
 
@@ -378,18 +384,17 @@ def _parse_cookie_parameters(headers: tuple[RawHeader, ...]) -> tuple[RawParamet
 def _parse_urlencoded_body(body: str, body_start_line: int) -> tuple[RawParameter, ...]:
     """解析表单 body，并按字符偏移计算每条参数的真实行号。"""
     parameters: list[RawParameter] = []
-    offset = 0
+    line = body_start_line
 
     for raw_pair in body.split("&"):
-        pair_start = offset
-        offset += len(raw_pair) + 1
+        pair_line = line
+        line += raw_pair.count("\n")
         if not raw_pair:
             continue
 
         raw_name, _, raw_value = raw_pair.partition("=")
         if raw_name == "":
             continue
-        line = body_start_line + body[:pair_start].count("\n")
         parameters.append(
             RawParameter(
                 name=unquote_plus(raw_name),
@@ -397,7 +402,7 @@ def _parse_urlencoded_body(body: str, body_start_line: int) -> tuple[RawParamete
                 raw_name=raw_name,
                 raw_value=raw_value,
                 location="body",
-                line=line,
+                line=pair_line,
             )
         )
 

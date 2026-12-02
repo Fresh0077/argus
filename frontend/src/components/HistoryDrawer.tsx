@@ -2,7 +2,6 @@ import {
   ArrowLeftOutlined,
   DeleteOutlined,
   EyeOutlined,
-  HistoryOutlined,
   ReloadOutlined,
 } from '@ant-design/icons';
 import {
@@ -39,6 +38,7 @@ import {
 import type { HistoryDetail, HistoryItem } from '../types/history';
 import { formatDateTime, formatDuration } from '../utils/format';
 import FindingExplorer from './FindingExplorer';
+import AnalyzerStatusList from './AnalyzerStatusList';
 import ReportExportButtons from './ReportExportButtons';
 import SeverityStats from './SeverityStats';
 
@@ -114,10 +114,9 @@ function renderActions(
  * 列表只显示元数据；点击“详情”才请求完整结果。
  * 所有内容都来自后端，不在前端拼接或推测任何扫描结论。
  */
-export default function HistoryDrawer() {
+export default function HistoryDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { message } = AntdApp.useApp();
 
-  const [open, setOpen] = useState(false);
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -131,14 +130,6 @@ export default function HistoryDrawer() {
 
   const listRequestRef = useRef<AbortController | null>(null);
   const detailRequestRef = useRef<AbortController | null>(null);
-
-  useEffect(
-    () => () => {
-      listRequestRef.current?.abort();
-      detailRequestRef.current?.abort();
-    },
-    [],
-  );
 
   const loadPage = useCallback(async (targetPage: number) => {
     listRequestRef.current?.abort();
@@ -174,24 +165,19 @@ export default function HistoryDrawer() {
     }
   }, []);
 
-  const handleOpen = () => {
-    detailRequestRef.current?.abort();
-    detailRequestRef.current = null;
-    setOpen(true);
+  useEffect(() => {
+    if (!open) return;
     setDetail(null);
     setDetailError(null);
+    setDetailLoading(false);
     void loadPage(1);
-  };
-
-  const handleClose = () => {
-    listRequestRef.current?.abort();
-    detailRequestRef.current?.abort();
-    listRequestRef.current = null;
-    detailRequestRef.current = null;
-    setOpen(false);
-    setDetail(null);
-    setDetailError(null);
-  };
+    return () => {
+      listRequestRef.current?.abort();
+      detailRequestRef.current?.abort();
+      listRequestRef.current = null;
+      detailRequestRef.current = null;
+    };
+  }, [open, loadPage]);
 
   const handleView = async (item: HistoryItem) => {
     detailRequestRef.current?.abort();
@@ -221,8 +207,10 @@ export default function HistoryDrawer() {
   };
 
   const handleDelete = async (item: HistoryItem) => {
+    const listRequest = listRequestRef.current;
     try {
       await deleteHistory(item.scan_id);
+      if (listRequest !== listRequestRef.current) return;
       message.success('已删除该条扫描历史。');
       if (detail?.scan_id === item.scan_id) {
         setDetail(null);
@@ -345,6 +333,7 @@ export default function HistoryDrawer() {
                   bordered
                   column={{ xs: 1, sm: 2 }}
                 />
+                <AnalyzerStatusList statuses={record.analyzer_status} />
                 <SeverityStats counts={record.severity_counts} />
                 <Typography.Paragraph type="secondary" className="history-detail__note">
                   该结果是扫描当时的快照，不会随后续分析逻辑调整而更新。
@@ -503,42 +492,37 @@ export default function HistoryDrawer() {
   );
 
   return (
-    <>
-      <Button ghost icon={<HistoryOutlined />} onClick={handleOpen}>
-        扫描历史
-      </Button>
-      <Drawer
-        title={detail ? '历史详情' : '扫描历史'}
-        open={open}
-        width="min(1080px, 96vw)"
-        onClose={handleClose}
-        extra={
-          detail ? (
-            <Space wrap>
-              <ReportExportButtons scanId={detail.scan_id} />
-              <Button
-                icon={<ArrowLeftOutlined />}
-                onClick={() => {
-                  setDetail(null);
-                  setDetailError(null);
-                }}
-              >
-                返回列表
-              </Button>
-            </Space>
-          ) : (
+    <Drawer
+      title={detail ? '历史详情' : '扫描历史'}
+      open={open}
+      width="min(1080px, 96vw)"
+      onClose={onClose}
+      extra={
+        detail ? (
+          <Space wrap>
+            <ReportExportButtons scanId={detail.scan_id} />
             <Button
-              icon={<ReloadOutlined />}
-              onClick={() => void loadPage(page)}
-              disabled={!enabled || loading}
+              icon={<ArrowLeftOutlined />}
+              onClick={() => {
+                setDetail(null);
+                setDetailError(null);
+              }}
             >
-              刷新
+              返回列表
             </Button>
-          )
-        }
-      >
-        {body}
-      </Drawer>
-    </>
+          </Space>
+        ) : (
+          <Button
+            icon={<ReloadOutlined />}
+            onClick={() => void loadPage(page)}
+            disabled={!enabled || loading}
+          >
+            刷新
+          </Button>
+        )
+      }
+    >
+      {body}
+    </Drawer>
   );
 }

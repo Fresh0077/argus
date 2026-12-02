@@ -50,8 +50,9 @@ class RequestLlmParseResult:
 def parse_request_llm_output(
     raw: str,
     *,
-    redacted_request: str,
-    included_lines: int,
+    redacted_request: str = "",
+    included_lines: int | None = None,
+    visible_text_lines: tuple[str, ...] | None = None,
 ) -> RequestLlmParseResult:
     """解析模型输出并转换成 ``Finding``。
 
@@ -68,9 +69,12 @@ def parse_request_llm_output(
     total_items = min(len(items), MAX_REQUEST_LLM_FINDINGS)
     dropped = max(0, len(items) - MAX_REQUEST_LLM_FINDINGS)
 
-    index = LineIndex(redacted_request)
-    lines = index.lines()
-    visible = max(0, min(included_lines, len(lines)))
+    if visible_text_lines is None:
+        lines = LineIndex(redacted_request).lines()
+        lines = lines[:included_lines] if included_lines is not None else lines
+    else:
+        lines = list(visible_text_lines)
+    visible = len(lines)
 
     findings: list[Finding] = []
     claimed: set[tuple[str, int]] = set()
@@ -158,6 +162,8 @@ def _locate(
     多处匹配则丢弃——猜一个行号比不报更糟。
     """
     if parsed.line_start is None:
+        if parsed.line_end is not None:
+            return None
         matches = [
             index
             for index, line in enumerate(lines[:visible_lines], start=1)
