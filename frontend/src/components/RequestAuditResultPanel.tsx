@@ -120,7 +120,7 @@ export default function RequestAuditResultPanel({
         <Card className="panel-card" title="发送确认">
           <Space direction="vertical" size="middle" className="request-audit__confirm">
             <Typography.Text type="secondary">
-              请核对剩余敏感内容。确认后，将按模型输入上限发送上方文本。
+              确认后，将按模型输入上限发送上方文本。
             </Typography.Text>
             <Button
               type="primary"
@@ -178,10 +178,6 @@ function AuditResultCard({ response }: { response: RequestAuditResponse }) {
             }}
           />
         </>
-      ) : null}
-      <Typography.Paragraph type="secondary" className="scan-result__disclaimer">
-        {response.disclaimer}
-      </Typography.Paragraph>
-    </Card>
+      ) : null}    </Card>
   );
 }

@@ -124,13 +124,6 @@ export default function RepairSuggestionModal({
     />
   ) : suggestion ? (
     <Space direction="vertical" size="middle" className="repair-modal__body">
-      <Alert
-        type="warning"
-        showIcon
-        message="这是候选补丁，未经编译、执行或测试"
-        description={suggestion.disclaimer}
-      />
-
       <Descriptions
         size="small"
         bordered
@@ -181,15 +174,9 @@ export default function RepairSuggestionModal({
             ))}
           </ul>
         ) : (
-          <Typography.Paragraph type="secondary">
-            模型未列出未确认前提。这不代表修复没有风险，仍需人工核对。
-          </Typography.Paragraph>
+          <Typography.Paragraph type="secondary">模型未列出未确认前提。</Typography.Paragraph>
         )}
       </section>
-
-      <Typography.Paragraph type="secondary" className="repair-modal__note">
-        复制或下载都不会修改原文件，也不会执行修复后的代码。请在你的环境中审查并重新测试。
-      </Typography.Paragraph>
     </Space>
   ) : null;
 

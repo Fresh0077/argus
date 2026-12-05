@@ -71,7 +71,7 @@ frontend/
 ├─ .env.example               # 仅公开配置模板
 └─ src/
    ├─ main.tsx                # React 挂载、antd 主题与中文语言包
-   ├─ App.tsx                 # 应用外壳：品牌栏 + 主工作区 + 页脚
+   ├─ App.tsx                 # 应用外壳：品牌栏 + 主工作区
    ├─ pages/
    │  └─ ScanPage.tsx         # 输入/请求状态机、取消与重试
    ├─ components/             # 展示型组件

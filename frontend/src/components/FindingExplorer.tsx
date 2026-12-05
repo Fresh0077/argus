@@ -98,7 +98,7 @@ export default function FindingExplorer({
         <div className="finding-explorer__empty">
           <Empty description="当前筛选条件下没有候选发现">
             <Typography.Paragraph type="secondary" className="finding-explorer__empty-hint">
-              清除筛选后可查看全部 {findings.length} 条候选发现。筛选结果为空不代表代码安全。
+              清除筛选后可查看全部 {findings.length} 条候选发现。
             </Typography.Paragraph>
             <Button onClick={handleReset} disabled={!hasFilters}>
               清除筛选

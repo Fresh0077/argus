@@ -336,7 +336,7 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
                 <AnalyzerStatusList statuses={record.analyzer_status} />
                 <SeverityStats counts={record.severity_counts} />
                 <Typography.Paragraph type="secondary" className="history-detail__note">
-                  该结果是扫描当时的快照，不会随后续分析逻辑调整而更新。
+                  该结果是扫描当时的快照。
                 </Typography.Paragraph>
               </Space>
             ),
@@ -356,7 +356,7 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
                     type="secondary"
                     className="history-detail__empty-hint"
                   >
-                    没有发现不代表代码安全。请结合分析器状态判断：被跳过或失败的分析器不会产生结果。
+                    可结合分析器状态判断本次覆盖范围。
                   </Typography.Paragraph>
                 </Empty>
               ),
@@ -392,7 +392,7 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
           type="warning"
           showIcon
           message="扫描历史功能未启用"
-          description="服务端配置 HISTORY_ENABLED=false，因此不会记录新的扫描，也无法读取或删除历史。扫描功能本身不受影响。"
+          description="服务端配置 HISTORY_ENABLED=false，历史功能当前不可用。"
         />
       ) : null}
       {error ? (
@@ -502,6 +502,7 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
           <Space wrap>
             <ReportExportButtons scanId={detail.scan_id} />
             <Button
+              size="small"
               icon={<ArrowLeftOutlined />}
               onClick={() => {
                 setDetail(null);
@@ -513,6 +514,7 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
           </Space>
         ) : (
           <Button
+            size="small"
             icon={<ReloadOutlined />}
             onClick={() => void loadPage(page)}
             disabled={!enabled || loading}

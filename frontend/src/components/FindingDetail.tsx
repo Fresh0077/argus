@@ -1,4 +1,4 @@
-import { InfoCircleOutlined, ToolOutlined } from '@ant-design/icons';
+import { ToolOutlined } from '@ant-design/icons';
 import { Button, Collapse, Descriptions, Space, Tag, Typography } from 'antd';
 import {
   severityMeta,
@@ -29,7 +29,7 @@ export default function FindingDetail({
   repairContext = null,
   repairUnavailableReason,
   typeLabel = '漏洞类型',
-  repairHint = '会将该发现所在行附近的少量代码发送给所配置的第三方模型，只生成候选补丁，不会修改原文件。',
+  repairHint = '会将该发现所在行附近的少量代码发送给所配置的第三方模型，只生成候选补丁。',
   onGenerateRepair,
 }: FindingDetailProps) {
   const severity = severityMeta(finding.severity);
@@ -131,9 +131,6 @@ export default function FindingDetail({
         ]}
       />
 
-      <Typography.Text type="secondary" className="finding-detail__confidence-note">
-        <InfoCircleOutlined /> 置信度是分析器对自身判断的估计，不是漏洞真实发生的概率。
-      </Typography.Text>
     </section>
   );
 }

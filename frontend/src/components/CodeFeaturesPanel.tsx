@@ -39,7 +39,7 @@ export default function CodeFeaturesPanel({
     <section className="code-features">
       <header className="code-features__header">
         <Typography.Title level={5}>代码特征</Typography.Title>
-        <Tag color="default">本地提取 · 不判定安全性</Tag>
+        <Tag color="default">本地提取</Tag>
       </header>
       <Space direction="vertical" size="middle" className="code-features__body">
         <Descriptions

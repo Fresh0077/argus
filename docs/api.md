@@ -511,7 +511,7 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 | `features` | object \| null | 特征提取结果，见 [`features`](#features)。为 `null` 表示该步骤未执行 |
 | `llm_input` | object \| null | 编号原文的可见范围。`total_lines` 是全文行数，`included_lines` 是提供的行数。`last_line_chars` 通常为 `null`，首行被截断时为实际可见的原文字符数（Unicode 码点）。系统提示词、特征摘要与行号不计入此字符数 |
 | `history_status` | string | 两个扫描接口返回 `saved` / `disabled` / `failed`。独立于分析器的 `status` |
-| `disclaimer` | string | 定位声明，默认固定文案 |
+| `disclaimer` | string | 定位声明，默认固定文案；前端当前不展示，保留给 API 调用方与报告 |
 
 #### `summary`
 

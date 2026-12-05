@@ -34,7 +34,7 @@ export default function RequestFindingsView({
   if (sorted.length === 0) {
     return (
       <div className="finding-explorer__empty">
-        <Empty description="未发现候选风险，不代表请求安全" />
+        <Empty description="未发现候选风险" />
       </div>
     );
   }
@@ -56,7 +56,7 @@ export default function RequestFindingsView({
             finding={selected}
             typeLabel="风险类型"
             repairContext={repairContext}
-            repairHint="会将该发现所在行附近少量报文发送给所配置的第三方模型，只生成候选修复报文，不会重放请求或修改文件。"
+            repairHint="会将该发现所在行附近少量报文发送给所配置的第三方模型，只生成候选修复报文。"
             onGenerateRepair={repairContext ? repair.generate : undefined}
           />
         </Col>

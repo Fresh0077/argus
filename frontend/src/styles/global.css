@@ -314,11 +314,6 @@ body {
   margin-bottom: 16px;
 }
 
-.scan-result__disclaimer {
-  margin: 0;
-  font-size: var(--argus-text-caption);
-}
-
 .severity-stats {
   width: 100%;
 }
@@ -515,14 +510,6 @@ body {
   width: 100%;
 }
 
-.finding-detail__confidence-note {
-  font-size: var(--argus-text-caption);
-}
-
-.finding-detail__confidence-note .anticon {
-  margin-right: 4px;
-}
-
 .detail-section {
   display: flex;
   flex-direction: column;
@@ -652,36 +639,6 @@ body {
   margin-top: var(--argus-space-2);
 }
 
-/* ---------- 页脚 ---------- */
-
-.app-footer {
-  margin-top: 24px;
-  background: var(--argus-header);
-  color: rgba(255, 255, 255, 0.62);
-}
-
-.app-footer__inner {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--argus-space-5);
-}
-
-.app-footer p {
-  max-width: 1100px;
-  margin: 0 0 8px;
-  font-size: var(--argus-text-secondary);
-  line-height: 1.7;
-}
-
-.app-footer p:last-child {
-  margin-bottom: 0;
-}
-
-.app-footer strong {
-  color: rgba(255, 255, 255, 0.82);
-  font-weight: 600;
-}
-
 /* ---------- 修复建议 ---------- */
 
 .repair-modal__loading {
@@ -705,11 +662,6 @@ body {
 .repair-modal__premises li {
   margin-bottom: 4px;
   line-height: 1.6;
-}
-
-.repair-modal__note {
-  margin-bottom: 0 !important;
-  font-size: var(--argus-text-caption);
 }
 
 .repair-diff {
