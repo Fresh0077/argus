@@ -105,14 +105,22 @@ def generate_repair(
         active = client
 
     try:
-        raw = active.complete(prompt.system, prompt.user)
-    except LlmError as exc:
-        raise RepairModelError(_failure_reason(exc, cfg)) from exc
+        try:
+            raw = active.complete(prompt.system, prompt.user)
+        except LlmError as exc:
+            raise RepairModelError(_failure_reason(exc, cfg)) from exc
+
+        try:
+            parsed = parse_repair_output(raw, original_code=context.original_code)
+        except RepairOutputError as first_error:
+            # 只给一次纠错机会：把校验错误反馈给模型，要求它重新输出。
+            raw = active.complete(
+                prompt.system, _correction_prompt(prompt.user, str(first_error))
+            )
+            parsed = parse_repair_output(raw, original_code=context.original_code)
     finally:
         if owns_client and isinstance(active, LlmClient):
             active.close()
-
-    parsed = parse_repair_output(raw, original_code=context.original_code)
 
     return RepairSuggestion(
         finding_id=request.finding.id,
@@ -127,6 +135,14 @@ def generate_repair(
         explanation=parsed.explanation,
         compatibility_impact=parsed.compatibility_impact,
         unconfirmed_premises=parsed.unconfirmed_premises,
+    )
+
+
+def _correction_prompt(user: str, error: str) -> str:
+    """校验失败后的纠错提示：保留原始对话，追加明确的格式要求。"""
+    return (
+        f"{user}\n\n【上一次输出无法解析】\n原因：{error}\n"
+        "请只输出一个符合要求的 JSON 对象，不要包含解释文字或 Markdown 代码块。"
     )
 
 

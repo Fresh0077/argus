@@ -20,13 +20,21 @@ import time
 import uuid
 
 from app.analyzers.extractor import extract_features
+from app.analyzers.line_index import LineIndex
 from app.analyzers.llm import LlmOutcome, detect_llm_findings
+from app.analyzers.llm.chunking import plan_chunk_starts
 from app.analyzers.llm.detector import Completer
 from app.core.config import settings
 from app.schemas.enums import SEVERITY_RANK, AnalyzerName, AnalyzerState, ScanStatus
 from app.schemas.features import FeatureExtractionResult
 from app.schemas.finding import Finding
-from app.schemas.scan import AnalyzerStatus, ScanRequest, ScanResponse, ScanSummary
+from app.schemas.scan import (
+    AnalyzerStatus,
+    ModelInputCoverage,
+    ScanRequest,
+    ScanResponse,
+    ScanSummary,
+)
 
 
 def run_scan(
@@ -71,13 +79,11 @@ def run_scan(
         llm_error = _deadline_reason("LLM")
     else:
         try:
-            llm_outcome = detect_llm_findings(
+            llm_outcome = _run_llm_chunks(
                 request.source_code,
-                features.language,
-                features=features,
-                client=llm_client,
-                timeout_seconds=min(settings.llm_timeout_seconds, remaining),
-                total_timeout_seconds=remaining,
+                features,
+                llm_client=llm_client,
+                deadline=deadline,
             )
         except Exception as exc:  # noqa: BLE001 - 分析器不得拖垮整次扫描
             llm_error = _unexpected_reason("LLM", exc)
@@ -109,6 +115,73 @@ def run_scan(
         features=features,
         llm_input=llm_outcome.coverage if llm_outcome else None,
     )
+
+
+def _run_llm_chunks(
+    source_code: str,
+    features: FeatureExtractionResult,
+    *,
+    llm_client: Completer | None,
+    deadline: float,
+) -> LlmOutcome:
+    """按字符预算分块分析源码，返回合并后的结果与整体覆盖范围。
+
+    - 任一块失败即整次 LLM 分析失败（不把部分结果当成完整结果）；
+    - 预算用尽时同样报失败，并说明是总时限；
+    - 全部成功时覆盖范围等于总行数。
+    """
+    index = LineIndex(source_code)
+    starts = plan_chunk_starts(index, settings.llm_max_input_chars)
+
+    collected: list[Finding] = []
+    last_covered = 0
+    last_line_chars: int | None = None
+    outcome: LlmOutcome | None = None
+
+    for start in starts:
+        remaining = deadline - time.perf_counter()
+        if remaining <= 0:
+            return LlmOutcome(state=AnalyzerState.FAILED, reason=_deadline_reason("LLM"))
+        outcome = detect_llm_findings(
+            source_code,
+            features.language,
+            features=features,
+            client=llm_client,
+            timeout_seconds=min(settings.llm_timeout_seconds, remaining),
+            total_timeout_seconds=remaining,
+            start_line=start,
+        )
+        if outcome.state is not AnalyzerState.SUCCESS:
+            return outcome
+        collected.extend(outcome.findings)
+        last_covered = start + outcome.coverage.included_lines - 1
+        last_line_chars = outcome.coverage.last_line_chars
+
+    if outcome is None:
+        return LlmOutcome(state=AnalyzerState.SKIPPED, reason="没有可分析的代码行。")
+
+    return LlmOutcome(
+        state=AnalyzerState.SUCCESS,
+        findings=_dedupe_findings(collected),
+        coverage=ModelInputCoverage(
+            total_lines=index.line_count,
+            included_lines=max(0, last_covered),
+            last_line_chars=last_line_chars,
+        ),
+    )
+
+
+def _dedupe_findings(findings: list[Finding]) -> list[Finding]:
+    """按 (类别, 起始行) 去重；分块边界重复报告同一问题时只保留一条。"""
+    seen: set[tuple[str, int | None]] = set()
+    kept: list[Finding] = []
+    for finding in findings:
+        key = (finding.vulnerability_type, finding.line_start)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(finding)
+    return kept
 
 
 def _sorted_by_location(findings: list[Finding]) -> list[Finding]:

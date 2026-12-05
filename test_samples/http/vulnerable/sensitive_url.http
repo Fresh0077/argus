@@ -1,0 +1,4 @@
+GET /login?next=/home&token=demo-token-123456 HTTP/1.1
+Host: example.com
+Accept: application/json
+

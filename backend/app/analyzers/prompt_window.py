@@ -13,6 +13,8 @@ class PromptWindow:
     numbered: str
     lines: tuple[str, ...]
     coverage: ModelInputCoverage
+    #: 本窗口第一行在原文中的行号；单窗口分析时为 1。
+    first_line: int = 1
 
 
 @dataclass(frozen=True)
@@ -34,10 +36,17 @@ class PromptBuild:
         return self.window.coverage.truncated
 
 
-def render_window(index: LineIndex, max_chars: int) -> PromptWindow:
-    """首行超长时只保留可见前缀，证据核对使用同一份字符。"""
+def render_window(
+    index: LineIndex, max_chars: int, start_line: int = 1
+) -> PromptWindow:
+    """从 ``start_line`` 开始渲染，行号保持原文编号。
+
+    首行超长时只保留可见前缀，证据核对使用同一份字符。
+    """
     if max_chars <= 0:
         raise ValueError("max_input_chars 必须为正数")
+    if start_line < 1:
+        raise ValueError("start_line 必须从 1 开始")
 
     width = len(str(max(1, index.line_count)))
     numbered: list[str] = []
@@ -45,6 +54,8 @@ def render_window(index: LineIndex, max_chars: int) -> PromptWindow:
     remaining = max_chars
     last_line_chars = None
     for number, line in enumerate(index.lines(), 1):
+        if number < start_line:
+            continue
         prefix = f"{number:>{width}}: "
         cost = len(prefix) + len(line) + bool(numbered)
         if cost > remaining:
@@ -67,4 +78,5 @@ def render_window(index: LineIndex, max_chars: int) -> PromptWindow:
             included_lines=len(visible),
             last_line_chars=last_line_chars,
         ),
+        first_line=start_line if visible or last_line_chars is not None else index.line_count + 1,
     )

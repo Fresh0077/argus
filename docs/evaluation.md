@@ -82,3 +82,28 @@
 - 评估脚本不测试服务端实现，只测试“模型是否在正确行号报告正确类别”。
 - 运行器与扫描共用语言识别、特征提取和提示词构造。样例标签仅供事后匹配。
 - 运行 LLM 评估有费用与隐私成本；样例中不得包含真实凭证。
+
+## 8. HTTP 请求包审计评估
+
+`test_samples/http/` 是独立的请求报文样例集，共 16 个：风险 10、安全 3、普通 3。
+
+- 标签由 **类别 + 报文行号** 组成，例如 `{"vulnerability_type": "xss_payload", "line": 1}`。
+- 类别使用请求审计自己的词表：四类报文卫生信号、三类载荷形态与一个兜底类别。
+- 匹配规则与代码样例一致：类别相同且行号差 ≤ 2；同一类别同一行先去重；
+  没有行号的发现计为误报。
+- 安全/普通样例没有标签，任何受控类别的发现都计为误报。
+- `*_payload` 只表示报文里出现该形态的载荷，不代表服务端存在漏洞。
+
+运行方式（在 `backend/` 下）：
+
+```powershell
+# 只校验清单，不调用模型
+.\.venv\Scripts\python.exe -m scripts.evaluate_http
+
+# 显式授权后调用模型
+.\.venv\Scripts\python.exe -m scripts.evaluate_http --enable-llm
+.\.venv\Scripts\python.exe -m scripts.evaluate_http --enable-llm --json http-eval.json
+```
+
+`--enable-llm` 会把脱敏后的样例发送到所配置的服务商；未启用或配置缺失时
+脚本只报告原因，不计算指标。真实模型指标尚未在本环境运行。

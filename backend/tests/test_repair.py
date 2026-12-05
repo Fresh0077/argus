@@ -458,3 +458,36 @@ def test_repair_api_rejects_invalid_request() -> None:
     )
     assert response.status_code == 422
     assert response.json()["error"]["code"] == ErrorCode.VALIDATION_ERROR.value
+
+
+class SequenceCompleter:
+    """按顺序返回多份输出，用于验证修复建议的纠错重试。"""
+
+    def __init__(self, replies: list[str]) -> None:
+        self.replies = replies
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        return self.replies[min(len(self.calls) - 1, len(self.replies) - 1)]
+
+
+def test_invalid_repair_output_is_retried_once() -> None:
+    fake = SequenceCompleter(["not json", model_raw()])
+
+    suggestion = generate_repair(
+        make_request(), client=fake, config=make_config()
+    )
+
+    assert suggestion.fixed_code == FIXED_CODE
+    assert len(fake.calls) == 2
+    assert "上一次输出无法解析" in fake.calls[1][1]
+
+
+def test_repair_retry_also_fails_on_second_invalid_output() -> None:
+    fake = SequenceCompleter(["not json", "still not json"])
+
+    with pytest.raises(RepairOutputError):
+        generate_repair(make_request(), client=fake, config=make_config())
+
+    assert len(fake.calls) == 2

@@ -1,0 +1,3 @@
+GET /search?q=%253Cscript%253Ealert(1)%253C%252Fscript%253E HTTP/1.1
+Host: example.com
+

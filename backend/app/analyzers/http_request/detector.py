@@ -61,6 +61,7 @@ def detect_request_llm_findings(
     client: Completer | None = None,
     config: Settings | None = None,
     timeout_seconds: float | None = None,
+    start_line: int = 1,
 ) -> RequestLlmOutcome:
     """对脱敏后的请求报文调用模型，返回发现与状态。"""
     cfg = config or default_settings
@@ -115,6 +116,7 @@ def detect_request_llm_findings(
                 body_kind=body_kind,
                 decoded_parameters=decoded_parameters,
                 max_input_chars=cfg.llm_max_input_chars,
+                start_line=start_line,
             )
         except ValueError as exc:
             return RequestLlmOutcome(
@@ -123,12 +125,25 @@ def detect_request_llm_findings(
             )
 
         coverage = prompt.window.coverage
+        # 用空行补齐前缀，让窗口内的行号与整份报文一致。
+        visible_lines = ("",) * (prompt.window.first_line - 1) + prompt.window.lines
         raw = active.complete(prompt.system, prompt.user)
-        parsed = parse_request_llm_output(
-            raw,
-            visible_text_lines=prompt.window.lines,
-            decoded_parameters=decoded_parameters,
-        )
+        try:
+            parsed = parse_request_llm_output(
+                raw,
+                visible_text_lines=visible_lines,
+                decoded_parameters=decoded_parameters,
+            )
+        except LlmOutputError as first_error:
+            # 只给一次纠错机会，校验规则不变。
+            raw = active.complete(
+                prompt.system, _correction_prompt(prompt.user, str(first_error))
+            )
+            parsed = parse_request_llm_output(
+                raw,
+                visible_text_lines=visible_lines,
+                decoded_parameters=decoded_parameters,
+            )
         return RequestLlmOutcome(
             state=AnalyzerState.SUCCESS, findings=parsed.findings, coverage=coverage, attempted=True
         )
@@ -155,6 +170,14 @@ def detect_request_llm_findings(
     finally:
         if owns_client and isinstance(active, LlmClient):
             active.close()
+
+
+def _correction_prompt(user: str, error: str) -> str:
+    """校验失败后的纠错提示：保留原始对话，追加明确的格式要求。"""
+    return (
+        f"{user}\n\n【上一次输出无法解析】\n原因：{error}\n"
+        "请只输出一个符合要求的 JSON 对象，不要包含解释文字或 Markdown 代码块。"
+    )
 
 
 def _failure_reason(exc: LlmError, cfg: Settings, timeout_seconds: float) -> str:

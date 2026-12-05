@@ -63,6 +63,7 @@ def build_prompt(
     language: str | None,
     features: FeatureExtractionResult | None = None,
     max_input_chars: int,
+    start_line: int = 1,
 ) -> PromptBuild:
     """构造一次分析请求的系统提示词与用户消息。
 
@@ -71,6 +72,7 @@ def build_prompt(
         language: 识别出的语言；``None`` 表示未识别。
         features: 特征提取结果，作为上下文提供代码规模与依赖信息。
         max_input_chars: 代码部分（含行号前缀）的字符上限，必须为正。
+        start_line: 本次窗口的起始行号（1 起）；分块分析时逐块递增。
 
     返回：
         ``PromptBuild``。``truncated`` 为真时，用户消息里会写明实际范围。
@@ -78,23 +80,26 @@ def build_prompt(
     异常：
         ``ValueError``：``max_input_chars`` 不是正数（配置错误应尽早暴露）。
     """
-    window = render_window(index, max_input_chars)
+    window = render_window(index, max_input_chars, start_line=start_line)
     total_lines = window.coverage.total_lines
     included_lines = window.coverage.included_lines
+    first_line = window.first_line
+    last_line = first_line + included_lines - 1 if included_lines else first_line - 1
 
     tag = f"code-{secrets.token_hex(4)}"
     notes: list[str] = []
-    if included_lines < total_lines:
+    if last_line < total_lines:
         notes.append(
-            f"代码过长，本次只提供前 {included_lines} 行（共 {total_lines} 行）；"
+            f"本次提供第 {first_line}–{last_line} 行（共 {total_lines} 行）；"
             "未提供部分不要臆测。"
         )
     if window.coverage.last_line_chars is not None:
-        notes.append(f"第 {included_lines} 行过长，已在该行内截断。")
+        notes.append(f"第 {last_line} 行过长，已在该行内截断。")
 
     user_parts = [
         f"语言：{language or '未识别'}",
         f"代码总行数：{total_lines}",
+        f"本次提供行范围：第 {first_line}–{last_line} 行",
     ]
     if features is not None:
         user_parts.append(_render_feature_context(features))

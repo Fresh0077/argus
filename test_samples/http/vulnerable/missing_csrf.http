@@ -1,0 +1,6 @@
+POST /transfer HTTP/1.1
+Host: example.com
+Cookie: session=demo-session-value
+Content-Type: application/x-www-form-urlencoded
+
+amount=100&to=bob

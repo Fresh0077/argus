@@ -1,0 +1,4 @@
+GET http://shop.example.com/cart HTTP/1.1
+Host: shop.example.com
+Cookie: cart_id=demo-cart; session=demo-session-value
+

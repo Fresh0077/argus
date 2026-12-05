@@ -75,22 +75,25 @@ def build_request_prompt(
     body_kind: str,
     decoded_parameters: Sequence[dict[str, object]] = (),
     max_input_chars: int,
+    start_line: int = 1,
 ) -> PromptBuild:
     """构造请求包审计的系统提示词与用户消息。"""
     index = LineIndex(redacted_request)
-    window = render_window(index, max_input_chars)
+    window = render_window(index, max_input_chars, start_line=start_line)
     total_lines = window.coverage.total_lines
     included_lines = window.coverage.included_lines
+    first_line = window.first_line
+    last_line = first_line + included_lines - 1 if included_lines else first_line - 1
 
     tag = f"request-{secrets.token_hex(4)}"
     notes: list[str] = []
-    if included_lines < total_lines:
+    if last_line < total_lines:
         notes.append(
-            f"报文过长，本次只提供前 {included_lines} 行（共 {total_lines} 行）；"
+            f"本次提供第 {first_line}–{last_line} 行（共 {total_lines} 行）；"
             "未提供部分不要臆测。"
         )
     if window.coverage.last_line_chars is not None:
-        notes.append(f"第 {included_lines} 行过长，已在该行内截断。")
+        notes.append(f"第 {last_line} 行过长，已在该行内截断。")
 
     user_parts = [
         f"请求方法：{method}",
@@ -99,6 +102,7 @@ def build_request_prompt(
         f"Content-Type：{content_type or '未提供'}",
         f"请求体形态：{body_kind}",
         f"报文总行数：{total_lines}",
+        f"本次提供行范围：第 {first_line}–{last_line} 行",
     ]
     user_parts.extend(notes)
     if decoded_parameters:

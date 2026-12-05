@@ -67,6 +67,7 @@ def detect_llm_findings(
     config: Settings | None = None,
     timeout_seconds: float | None = None,
     total_timeout_seconds: float | None = None,
+    start_line: int = 1,
 ) -> LlmOutcome:
     """调用模型分析代码，返回统一的发现与状态。
 
@@ -134,6 +135,7 @@ def detect_llm_findings(
                 language=language,
                 features=features,
                 max_input_chars=cfg.llm_max_input_chars,
+                start_line=start_line,
             )
         except ValueError as exc:
             return LlmOutcome(
@@ -142,8 +144,18 @@ def detect_llm_findings(
             )
 
         coverage = prompt.window.coverage
+        # 把窗口文本按原行号对齐：前面补空行使行号与原文一致，
+        # 证据仍只能来自本次真正发送的行。
+        visible_lines = ("",) * (prompt.window.first_line - 1) + prompt.window.lines
         raw = active.complete(prompt.system, prompt.user)
-        parsed = parse_llm_output(raw, prompt.window.lines)
+        try:
+            parsed = parse_llm_output(raw, visible_lines)
+        except LlmOutputError as first_error:
+            # 只给一次纠错机会：把校验错误反馈给模型，要求它按格式重新输出。
+            raw = active.complete(
+                prompt.system, _correction_prompt(prompt.user, str(first_error))
+            )
+            parsed = parse_llm_output(raw, visible_lines)
         return LlmOutcome(state=AnalyzerState.SUCCESS, findings=parsed.findings, coverage=coverage)
     except LlmOutputError as exc:
         return LlmOutcome(
@@ -161,6 +173,13 @@ def detect_llm_findings(
         if owns_client and isinstance(active, LlmClient):
             active.close()
 
+
+def _correction_prompt(user: str, error: str) -> str:
+    """校验失败后的纠错提示：保留原始对话，追加明确的格式要求。"""
+    return (
+        f"{user}\n\n【上一次输出无法解析】\n原因：{error}\n"
+        "请只输出一个符合要求的 JSON 对象，不要包含解释文字或 Markdown 代码块。"
+    )
 
 def _failure_reason(exc: LlmError, cfg: Settings, timeout_seconds: float) -> str:
     """把客户端异常翻译成用户能据此行动的原因。

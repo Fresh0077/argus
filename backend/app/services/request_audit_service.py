@@ -38,7 +38,7 @@ from app.schemas.http_request import (
     RequestHeaderSummary,
     RequestParameterSummary,
 )
-from app.schemas.scan import ScanStatus, ScanSummary
+from app.schemas.scan import ModelInputCoverage, ScanStatus, ScanSummary
 
 #: 响应中最多列出的参数条数。完整数量由 ``parameter_count`` 给出，
 #: 避免超长查询串把响应体撑大。
@@ -47,6 +47,9 @@ _MAX_SUMMARY_PARAMETERS = 200
 #: 参数解码视图的条数与单值长度上限，避免把提示词撑大。
 _MAX_DECODED_PARAMETERS = 40
 _MAX_DECODED_CHARS = 300
+
+#: 单条报文最多分几个窗口分析。请求报文通常远小于源码，这里只是兜底。
+_MAX_REQUEST_WINDOWS = 8
 
 
 class RequestAuditConfirmationError(ValueError):
@@ -96,15 +99,7 @@ def audit_http_request(payload: RequestAuditRequest) -> RequestAuditResponse:
                 "脱敏预览与当前报文不一致（报文可能已被修改），请重新预览后再确认。"
             )
         try:
-            llm = detect_request_llm_findings(
-                audit_text,
-                method=request.method,
-                http_version=request.http_version,
-                scheme=request.scheme,
-                content_type=request.body_content_type,
-                body_kind=request.body_kind,
-                decoded_parameters=_build_decoded_parameters(request),
-            )
+            llm = _run_request_llm(audit_text, request)
         except Exception:
             llm = RequestLlmOutcome(state=AnalyzerState.FAILED, reason="模型审计未能完成，请检查模型配置后重试。", attempted=False)
 
@@ -182,6 +177,110 @@ def _build_status(
             findings_count=len(llm.findings),
         ),
     ]
+
+
+def _run_request_llm(audit_text: str, request: RawHttpRequest) -> RequestLlmOutcome:
+    """按字符预算把报文切成连续窗口，逐窗审计并合并结果。
+
+    请求报文的结构是整体的，但按行分窗仍然保留真实行号；
+    每个窗口都携带方法、协议与 Content-Type 等元数据，避免丢失基本上下文。
+    任一步失败即整次审计失败，不把部分结果当成完整结果。
+    """
+    index = LineIndex(audit_text)
+    starts = _plan_request_windows(index, settings.llm_max_input_chars)
+    decoded_all = _build_decoded_parameters(request)
+
+    collected: list[Finding] = []
+    last_covered = 0
+    last_line_chars: int | None = None
+    outcome: RequestLlmOutcome | None = None
+
+    for position, start in enumerate(starts):
+        end = starts[position + 1] - 1 if position + 1 < len(starts) else index.line_count
+        outcome = detect_request_llm_findings(
+            audit_text,
+            method=request.method,
+            http_version=request.http_version,
+            scheme=request.scheme,
+            content_type=request.body_content_type,
+            body_kind=request.body_kind,
+            decoded_parameters=_parameters_in_window(decoded_all, start, end),
+            start_line=start,
+        )
+        if outcome.state is not AnalyzerState.SUCCESS or outcome.coverage is None:
+            return outcome
+        collected.extend(outcome.findings)
+        last_covered = start + outcome.coverage.included_lines - 1
+        last_line_chars = outcome.coverage.last_line_chars
+
+    if outcome is None:
+        return RequestLlmOutcome(state=AnalyzerState.SKIPPED, reason="报文为空，没有可分析的内容。")
+
+    return RequestLlmOutcome(
+        state=AnalyzerState.SUCCESS,
+        findings=_dedupe_findings(collected),
+        coverage=ModelInputCoverage(
+            total_lines=index.line_count,
+            included_lines=max(0, last_covered),
+            last_line_chars=last_line_chars,
+        ),
+        attempted=True,
+    )
+
+
+def _plan_request_windows(index: LineIndex, max_chars: int) -> list[int]:
+    """返回每个窗口的起始行号；窗口首尾相接、不重叠。"""
+    if max_chars <= 0:
+        raise ValueError("max_chars 必须为正数")
+
+    total = index.line_count
+    if total == 0:
+        return [1]
+
+    width = len(str(max(1, total)))
+    starts: list[int] = []
+    number = 1
+    while number <= total and len(starts) < _MAX_REQUEST_WINDOWS:
+        starts.append(number)
+        remaining = max_chars
+        first = True
+        while number <= total:
+            line = index.line_text(number)
+            prefix = f"{number:>{width}}: "
+            cost = len(prefix) + len(line) + (0 if first else 1)
+            if cost > remaining:
+                break
+            remaining -= cost
+            first = False
+            number += 1
+        if number == starts[-1]:
+            number += 1
+    return starts
+
+
+def _parameters_in_window(
+    parameters: list[dict[str, object]], start_line: int, end_line: int
+) -> list[dict[str, object]]:
+    """只保留落在本窗口行范围内的参数。"""
+    return [
+        item
+        for item in parameters
+        if isinstance(item.get("line"), int)
+        and start_line <= item["line"] <= end_line
+    ]
+
+
+def _dedupe_findings(findings: list[Finding]) -> list[Finding]:
+    """按 (类别, 起始行) 去重，避免窗口边界重复报告。"""
+    seen: set[tuple[str, int | None]] = set()
+    kept: list[Finding] = []
+    for finding in findings:
+        key = (finding.vulnerability_type, finding.line_start)
+        if key in seen:
+            continue
+        seen.add(key)
+        kept.append(finding)
+    return kept
 
 
 def _build_decoded_parameters(

@@ -423,7 +423,7 @@ def test_long_code_is_truncated_by_whole_lines() -> None:
     )
     assert prompt.truncated is True
     assert prompt.included_lines == 2
-    assert "只提供前 2 行（共 9 行）" in prompt.user
+    assert "本次提供第 1–2 行（共 9 行）" in prompt.user
     assert "\n3: " not in prompt.user
 
 
@@ -948,3 +948,80 @@ def test_retry_does_not_sleep_or_call_again_outside_total_budget() -> None:
             client.complete("system", "user")
     assert len(calls) == 1 and sleeps == []
     assert 0 < calls[0].extensions["timeout"]["read"] <= 0.2
+
+
+class _SequenceCompleter:
+    """按顺序返回多份输出，用于验证一次纠错重试。"""
+
+    def __init__(self, replies: list[str]) -> None:
+        self.replies = replies
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        return self.replies[min(len(self.calls) - 1, len(self.replies) - 1)]
+
+
+def test_invalid_output_is_retried_once_with_feedback() -> None:
+    client = _SequenceCompleter(["not json", _raw([_item()])])
+    outcome = detect_llm_findings(SOURCE, "python", client=client, config=_settings())
+
+    assert outcome.state is AnalyzerState.SUCCESS
+    assert len(outcome.findings) == 1
+    assert len(client.calls) == 2
+    assert "上一次输出无法解析" in client.calls[1][1]
+    assert "只输出一个符合要求的 JSON 对象" in client.calls[1][1]
+
+
+def test_second_invalid_output_still_fails() -> None:
+    client = _SequenceCompleter(["not json", "still not json"])
+    outcome = detect_llm_findings(SOURCE, "python", client=client, config=_settings())
+
+    assert outcome.state is AnalyzerState.FAILED
+    assert len(client.calls) == 2
+
+
+class _EchoLineCompleter:
+    """把本次输入的第一行代码原样作为证据返回，用于验证分块合并。"""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        for line in user.splitlines():
+            head, sep, body = line.partition(": ")
+            if sep and head.strip().isdigit() and body.strip():
+                number = int(head.strip())
+                return _raw(
+                    [
+                        _item(
+                            vulnerability_type="xss",
+                            severity="low",
+                            line_start=number,
+                            line_end=number,
+                            evidence=body,
+                        )
+                    ]
+                )
+        return '{"findings": []}'
+
+
+def test_long_source_is_analyzed_in_chunks_and_merged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """超过字符预算时逐块分析，结果按行号合并，覆盖范围等于全文。"""
+    _enable_llm(monkeypatch, llm_max_input_chars=60)
+    client = _EchoLineCompleter()
+
+    response = run_scan(
+        ScanRequest(source_code=SOURCE, language="python"), llm_client=client
+    )
+
+    assert len(client.calls) > 1
+    assert response.status.value == "completed"
+    assert response.llm_input is not None
+    assert response.llm_input.included_lines == len(SOURCE.splitlines())
+    lines = {finding.line_start for finding in response.findings}
+    assert len(lines) == len(response.findings)
+    assert max(lines) > 2

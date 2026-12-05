@@ -23,6 +23,7 @@ from app.analyzers.http_request.llm_parser import (
     parse_request_llm_output,
 )
 from app.core.config import Settings, settings
+from app.schemas.scan import ModelInputCoverage
 from app.main import app
 from app.schemas.enums import AnalyzerState, FindingSource, Severity
 from app.schemas.finding import Finding
@@ -762,3 +763,76 @@ def test_payload_categories_are_accepted_and_capped_at_medium() -> None:
 
         assert result.findings[0].vulnerability_type == category
         assert result.findings[0].severity == Severity.MEDIUM
+
+
+class SequenceCompleter:
+    """按顺序返回多份输出，用于验证请求审计的纠错重试。"""
+
+    def __init__(self, replies: list[str]) -> None:
+        self.replies = replies
+        self.calls: list[tuple[str, str]] = []
+
+    def complete(self, system: str, user: str) -> str:
+        self.calls.append((system, user))
+        return self.replies[min(len(self.calls) - 1, len(self.replies) - 1)]
+
+
+def test_request_invalid_output_is_retried_once() -> None:
+    completer = SequenceCompleter(["not json", model_output()])
+    outcome = detect_request_llm_findings(
+        RAW_CLEAN,
+        method="GET",
+        http_version="HTTP/1.1",
+        scheme=None,
+        content_type=None,
+        body_kind="none",
+        config=make_config(),
+        client=completer,
+    )
+
+    assert outcome.state == AnalyzerState.SUCCESS
+    assert len(completer.calls) == 2
+    assert "上一次输出无法解析" in completer.calls[1][1]
+
+
+def test_long_request_is_audited_in_windows(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """超过字符预算时按行分窗调用模型，并合并覆盖范围。"""
+    raw = (
+        "GET /search?q=1 HTTP/1.1\n"
+        "Host: example.com\n"
+        "X-A: 1\n"
+        "X-B: 2\n"
+        "X-C: 3\n"
+        "X-D: 4\n"
+        "\n"
+    )
+    monkeypatch.setattr(settings, "llm_max_input_chars", 40)
+    starts: list[int] = []
+
+    def fake_detect(text: str, **meta: Any) -> RequestLlmOutcome:
+        starts.append(meta["start_line"])
+        return RequestLlmOutcome(
+            state=AnalyzerState.SUCCESS,
+            findings=[],
+            coverage=ModelInputCoverage(total_lines=7, included_lines=1),
+            attempted=True,
+        )
+
+    monkeypatch.setattr(request_audit_service, "detect_request_llm_findings", fake_detect)
+    preview_body = preview(raw)
+
+    response = client.post(
+        AUDIT_URL,
+        json={
+            "raw_request": raw,
+            "confirm_send": True,
+            "preview_fingerprint": preview_body["preview_fingerprint"],
+        },
+    )
+
+    assert response.status_code == 200
+    assert len(starts) > 1
+    assert starts[0] == 1
+    assert response.json()["llm_input"]["included_lines"] > 1
