@@ -126,24 +126,6 @@ def validate_display_filename(value: str | None) -> str | None:
     return name
 
 
-class AnalysisOptions(BaseModel):
-    """可选的分析配置。
-
-    未知字段会直接报错（``extra="forbid"``），避免前端把字段名拼错后
-    配置静默失效——那会让人误以为「已经启用了 LLM 但没发现问题」。
-
-    后续阶段若需要新增配置项（例如最低严重等级过滤），在此追加字段，
-    并同步更新 docs/api.md。
-    """
-
-    model_config = ConfigDict(extra="forbid")
-
-    #: 是否启用 LLM 辅助分析。默认关闭：未配置 API key 时系统仍应可用。
-    #: 即使此处为 True，服务端在缺少配置时也只能降级为不可用状态，
-    #: 并在 analyzer_status 中如实说明，而不是报错或假装分析过。
-    enable_llm: bool = False
-
-
 class ScanRequest(BaseModel):
     """提交代码进行扫描的请求。
 
@@ -159,7 +141,6 @@ class ScanRequest(BaseModel):
                 "source_code": "query = \"SELECT * FROM users WHERE id = \" + user_id",
                 "language": "python",
                 "filename": "views.py",
-                "analysis_options": {"enable_llm": False},
             }
         },
     )
@@ -173,9 +154,6 @@ class ScanRequest(BaseModel):
 
     #: 文件名，仅用于展示来源，不参与任何文件系统操作。
     filename: str | None = None
-
-    #: 可选分析配置。
-    analysis_options: AnalysisOptions = Field(default_factory=AnalysisOptions)
 
     # --- 校验 ---
 

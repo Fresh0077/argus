@@ -1,6 +1,5 @@
 import { ClearOutlined, InboxOutlined, ScanOutlined, StopOutlined } from '@ant-design/icons';
 import {
-  Alert,
   Button,
   Card,
   Input,
@@ -12,7 +11,6 @@ import {
 } from 'antd';
 import type { UploadFile, UploadProps } from 'antd';
 import type { InputMode } from '../types/ui';
-import LlmAuthCallout from './LlmAuthCallout';
 
 const { TextArea } = Input;
 const { Dragger } = Upload;
@@ -44,8 +42,6 @@ interface CodeInputPanelProps {
   onLanguageChange: (value: string | undefined) => void;
   fileList: UploadFile[];
   onFileListChange: (files: UploadFile[]) => void;
-  enableLlm: boolean;
-  onEnableLlmChange: (enabled: boolean) => void;
   canScan: boolean;
   scanning: boolean;
   onScan: () => void;
@@ -63,8 +59,6 @@ export default function CodeInputPanel({
   onLanguageChange,
   fileList,
   onFileListChange,
-  enableLlm,
-  onEnableLlmChange,
   canScan,
   scanning,
   onScan,
@@ -170,22 +164,6 @@ export default function CodeInputPanel({
             {inputMode === 'upload' ? '留空时按文件扩展名推断' : '留空时由后端自动识别'}
           </Typography.Text>
         </div>
-
-        <LlmAuthCallout
-          checked={enableLlm}
-          onChange={onEnableLlmChange}
-          disabled={scanning}
-          subject="代码"
-        />
-
-        {enableLlm ? (
-          <Alert
-            type="warning"
-            showIcon
-            message="代码将发送给第三方 LLM 服务商"
-            description="请勿提交包含密钥、个人信息或其他敏感内容的代码。不开启该选项时，代码只在本机完成特征提取。"
-          />
-        ) : null}
 
         <Space wrap>
           <Button

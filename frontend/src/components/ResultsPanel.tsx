@@ -1,7 +1,7 @@
 import { Alert, Button, Card, Empty, Spin, Typography } from 'antd';
 import type { RepairContext } from '../types/repair';
 import type { ScanResponse } from '../types/scan';
-import type { RequestedAnalyzers, ScanErrorInfo } from '../types/ui';
+import type { ScanErrorInfo } from '../types/ui';
 import ReportExportButtons from './ReportExportButtons';
 import { lazy, Suspense } from 'react';
 
@@ -11,7 +11,6 @@ interface ResultsPanelProps {
   result: ScanResponse | null;
   loading: boolean;
   error: ScanErrorInfo | null;
-  requestedAnalyzers: RequestedAnalyzers;
   repairContext?: RepairContext | null;
   repairUnavailableReason?: string;
   onRetry?: () => void;
@@ -22,7 +21,6 @@ export default function ResultsPanel({
   result,
   loading,
   error,
-  requestedAnalyzers,
   repairContext,
   repairUnavailableReason,
   onRetry,
@@ -81,7 +79,6 @@ export default function ResultsPanel({
           <ScanResultView
             key={result.scan_id}
             result={result}
-            requested={requestedAnalyzers}
             repairContext={repairContext}
             repairUnavailableReason={repairUnavailableReason}
           />

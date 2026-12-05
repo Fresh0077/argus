@@ -11,8 +11,6 @@
   --argus-header: #0c1626;
   --argus-header-border: #1c2b42;
   --argus-accent: #1668dc;
-  --argus-accent-rgb: 22, 104, 220;
-  --argus-accent-soft-strong: #f4f8ff;
   --argus-accent-soft: #eef4ff;
   --argus-accent-soft-hover: #f5f8ff;
 
@@ -218,42 +216,6 @@ body {
 
 .input-panel__select {
   width: 100%;
-}
-
-.input-panel__auth-callout {
-  display: flex;
-  align-items: center;
-  gap: var(--argus-space-3);
-  padding: 12px 14px;
-  background: var(--argus-surface-muted);
-  border: 1px solid var(--argus-border);
-  border-radius: var(--argus-radius);
-  transition: border-color 0.2s, background 0.2s;
-}
-
-.input-panel__auth-callout--on {
-  background: var(--argus-accent-soft-strong);
-  border-color: rgba(var(--argus-accent-rgb), 0.35);
-}
-
-.input-panel__auth-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 34px;
-  height: 34px;
-  border-radius: var(--argus-radius);
-  color: var(--argus-accent);
-  background: rgba(var(--argus-accent-rgb), 0.08);
-  font-size: 17px;
-}
-
-.input-panel__auth-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  flex: 1;
-  min-width: 0;
 }
 
 .input-panel__hint {
@@ -858,8 +820,7 @@ body {
   width: 100%;
 }
 
-.request-audit__meta,
-.request-audit__no-llm {
+.request-audit__meta {
   font-size: var(--argus-text-caption);
 }
 

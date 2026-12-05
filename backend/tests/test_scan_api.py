@@ -304,24 +304,19 @@ def test_upload_form_language_overrides_extension() -> None:
     assert response.json()["detected_language"] == "html"
 
 
-def test_upload_accepts_llm_flag(monkeypatch: pytest.MonkeyPatch) -> None:
-    # 固定总开关，避免本机 .env 影响断言。
+def test_upload_reports_llm_skipped_when_server_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """是否调用模型只由服务端配置决定，上传接口没有单独的开关。"""
     monkeypatch.setattr(settings, "llm_enabled", False)
 
-    response = _upload(b"x = 1\n", enable_llm="true")
+    response = _upload(b"x = 1\n")
 
     assert response.status_code == 200
     items = {item["name"]: item for item in response.json()["analyzer_status"]}
     llm = items[AnalyzerName.LLM.value]
     assert llm["state"] == AnalyzerState.SKIPPED.value
     assert "LLM_ENABLED" in llm["reason"]
-
-
-def test_upload_disabled_analyzer_is_reported_as_skipped() -> None:
-    response = _upload(b"x = 1\n")
-
-    statuses = {item["name"]: item["state"] for item in response.json()["analyzer_status"]}
-    assert statuses[AnalyzerName.LLM.value] == AnalyzerState.SKIPPED.value
 
 
 # ---------------------------------------------------------------------------

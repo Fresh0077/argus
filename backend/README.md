@@ -160,13 +160,13 @@ Copy-Item .env.example .env
 #    LLM_API_KEY=<你的密钥>          ← 只写入本地 .env，不要提交
 #    LLM_MODEL=<模型名>
 
-# 3. 重启服务后，请求中同时带上 enable_llm=true
+# 3. 重启服务后，源码扫描与请求审计都会直接使用该配置
 ```
 
 也可以不用 `.env`，直接设置同名环境变量（环境变量优先级更高）。
 
 > ⚠️ **启用后提交的代码会被发送到所配置的第三方服务商**（经截断、带行号）。
-> 不希望代码离开本机时，保持 `LLM_ENABLED=false`，并且不要在请求里打开 `enable_llm`。
+> 不希望代码离开本机时，保持 `LLM_ENABLED=false`。
 > 缺少 `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` 中任何一项时，LLM 报 `unavailable`
 > 并只列出缺失的变量名，不会发起请求；其余分析照常工作。
 
@@ -423,9 +423,9 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 | `MAX_SOURCE_CODE_CHARS` | `200000` | 代码文本长度上限（字符），JSON 与上传接口共用 |
 | `MAX_HTTP_REQUEST_CHARS` | `64000` | 单段 HTTP 请求报文的字符上限；超过直接拒绝，不截断 |
 | `MAX_UPLOAD_SIZE_BYTES` | `1048576` | 单个上传文件大小上限（字节） |
-| `SCAN_TIMEOUT_SECONDS` | `60` | 单次扫描的软预算（秒），0–600；用尽后不再启动可选分析器 |
+| `SCAN_TIMEOUT_SECONDS` | `60` | 单次扫描的软预算（秒），0–600；用尽后不再启动 LLM 分析 |
 | `ALLOWED_FILE_EXTENSIONS` | `py,js,jsx,ts,tsx,php,java,go,rb,html,vue` | 允许上传的扩展名，逗号分隔；带不带前导点均可 |
-| `LLM_ENABLED` | `false` | LLM 总开关。`false` 时即使请求带 `enable_llm=true` 也不会调用模型 |
+| `LLM_ENABLED` | `false` | LLM 总开关，也是唯一开关。`false` 时源码扫描与请求审计都不会调用模型 |
 | `LLM_BASE_URL` | 空 | OpenAI-compatible 服务地址，须含版本路径；公网地址必须用 `https`，`http` 仅允许 localhost/私有 IP |
 | `LLM_API_KEY` | 空 | 密钥，只放本地 `.env`。缺失时 LLM 报 `unavailable`，不会发起请求 |
 | `LLM_MODEL` | 空 | 模型名 |
@@ -495,11 +495,11 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 
 - **语言识别与特征提取在本机完成，代码不离机**，
   也不需要任何 API key。这条路径不会发起任何外部网络请求：
-- **LLM 是唯一会出网的分析器，且默认关闭。** 打开 `LLM_ENABLED` 并在请求里
-  设置 `enable_llm=true` 后，**经截断、带行号的代码片段**会发送到 `LLM_BASE_URL`
+- **LLM 是唯一会出网的分析器，且默认关闭。** 打开 `LLM_ENABLED` 并配置好地址、
+  密钥与模型后，**经截断、带行号的代码片段**会发送到 `LLM_BASE_URL`
   所配置的服务商。后端 API key 仅用于认证请求头。
 - 服务端对代码做整行截断（`LLM_MAX_INPUT_CHARS`）与单行截断，不发送超大文件的全文。
-- 不希望代码离开本机时，保持 `LLM_ENABLED=false` 并不要在请求里打开 `enable_llm`；
+- 不希望代码离开本机时，保持 `LLM_ENABLED=false`；
   LLM 报 `skipped` / `unavailable` 时，其余分析照常工作。
 
 ---
@@ -514,7 +514,7 @@ curl.exe -sS http://127.0.0.1:8000/api/v1/audit/request `
 |---|---|---|
 | `language_detection` | 已接入 | 识别语言并给出依据；识别不出来时报 `skipped` |
 | `feature_extraction` | 已接入 | 只要拿到输入就一定能执行 |
-| `llm` | **已接入（可选，默认关闭）** | 按 `enable_llm` 开关且服务端 `LLM_ENABLED=true`；配置缺失时 `unavailable`，调用失败时 `failed` |
+| `llm` | **已接入（可选，默认关闭）** | 由服务端 `LLM_ENABLED` 与配置齐全程度决定；配置缺失时 `unavailable`，调用失败时 `failed` |
 
 语言识别与特征提取共用一次调用，**耗时只计在 `language_detection` 上**，
 `feature_extraction` 的耗时为 `null`——避免同一个数字被重复计数。
@@ -549,8 +549,8 @@ LLM 回答的是前几层都不擅长的问题：**结合上下文看，这段�
 
 - 通过**后端**调用可配置的 OpenAI-compatible 服务；客户端在 `app/llm/client.py`，
   业务代码不依赖某家厂商的 SDK 或特殊响应格式；
-- **两层开关**：服务端 `LLM_ENABLED=true` 且请求 `analysis_options.enable_llm=true`
-  才会发起调用。缺任一层的 `reason` 会写明被谁拦下；
+- **单一开关**：服务端 `LLM_ENABLED=true` 且地址、密钥、模型名齐全才会发起调用。
+  未启用或配置缺失时，`reason` 会写明具体原因；
 - **配置缺失即降级**：`LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` 任一为空时，
   `llm` 报 `unavailable` 并只列出缺失的变量名，**不发起请求**，特征提取照常工作；
 - **上下文受控**：代码按行编号后发送，超过 `LLM_MAX_INPUT_CHARS` 时按整行截断，

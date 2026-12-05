@@ -57,13 +57,11 @@ async function openPreview() {
   return screen.findByLabelText('脱敏预览，可编辑');
 }
 
-it('requires authorization and uses the server fingerprint for an unchanged draft', async () => {
+it('confirms the preview and uses the server fingerprint for an unchanged draft', async () => {
   vi.stubGlobal('crypto', {});
   vi.mocked(api.auditHttpRequest).mockResolvedValue({ ...preview, preview_only: false });
   await openPreview();
-  expect(screen.queryByRole('button', { name: /确认发送/ })).toBeNull();
   expect(api.auditHttpRequest).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('switch'));
   fireEvent.click(screen.getByRole('button', { name: /确认发送/ }));
   await screen.findByText('本次没有调用模型。');
   expect(api.auditHttpRequest).toHaveBeenCalledWith(expect.objectContaining({
@@ -80,7 +78,6 @@ it('retains the edited preview on a failed confirmation and resubmits the exact 
       edited: true, llm_invoked: true, redacted_request: edited });
   const editor = await openPreview();
   fireEvent.change(editor, { target: { value: edited } });
-  fireEvent.click(screen.getByRole('switch'));
   fireEvent.click(screen.getByRole('button', { name: /确认发送/ }));
   const retained = await screen.findByLabelText<HTMLTextAreaElement>('脱敏预览，可编辑');
   expect(retained.value).toBe(edited);
@@ -130,9 +127,9 @@ it('shows diff hunk locations in original document coordinates', () => {
 it('distinguishes feature-only scans from an empty successful model result', () => {
   const status = { name: 'llm' as const, state: 'skipped' as const, findings_count: 0,
     duration_ms: null, reason: '本次请求未启用 LLM 分析。' };
-  const view = render(<NoFindingsNotice statuses={[status]} requested={{ llm: false }} />);
+  const view = render(<NoFindingsNotice statuses={[status]} />);
   expect(screen.getByText('本次没有可用的 LLM 审计结果')).toBeTruthy();
   expect(screen.queryByText(/未报告候选问题/)).toBeNull();
-  view.rerender(<NoFindingsNotice statuses={[{ ...status, state: 'success', reason: null }]} requested={{ llm: true }} />);
+  view.rerender(<NoFindingsNotice statuses={[{ ...status, state: 'success', reason: null }]} />);
   expect(screen.getByText(/模型在本次输入范围内未报告候选问题/)).toBeTruthy();
 });

@@ -199,7 +199,7 @@ data/
     {
       "name": "semgrep",
       "state": "skipped",
-      "reason": "本次请求未启用该分析器（对应的 analysis_options 开关为 false）。",
+      "reason": "服务端未启用 LLM 分析（LLM_ENABLED=false）。",
       "duration_ms": null,
       "findings_count": 0
     }

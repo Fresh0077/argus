@@ -80,7 +80,6 @@ def test_unexpected_llm_exception_is_contained(
         ScanRequest(
             source_code=SOURCE,
             language="python",
-            analysis_options={"enable_llm": True},
         )
     )
 
@@ -114,7 +113,6 @@ def test_scan_budget_exhausted_skips_llm(
         ScanRequest(
             source_code=SOURCE,
             language="python",
-            analysis_options={"enable_llm": True},
         )
     )
 
@@ -142,7 +140,6 @@ def test_llm_timeout_is_limited_by_remaining_budget(
         ScanRequest(
             source_code=SOURCE,
             language="python",
-            analysis_options={"enable_llm": True},
         )
     )
 
@@ -169,7 +166,6 @@ def test_llm_timeout_keeps_configured_value_when_budget_is_ample(
         ScanRequest(
             source_code=SOURCE,
             language="python",
-            analysis_options={"enable_llm": True},
         )
     )
     assert captured["timeout"] == 30.0

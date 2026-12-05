@@ -5,7 +5,7 @@
 >
 > **当前架构只保留「特征提取 + LLM」**：本地规则、启发式线索与 Semgrep 已移除。
 > 下文若出现这些名称，仅为旧历史兼容或历史设计说明，不再出现在新扫描结果中。
-> 请求中的 `analysis_options` 只接受 `enable_llm`。
+> 是否调用模型只由服务端配置决定，请求体中没有分析器开关。
 
 ## 目录
 
@@ -153,10 +153,7 @@ CORS 只限制浏览器读取响应，不能阻止跨站表单提交；这道校
 {
   "source_code": "def get_user(user_id):\n    query = \"SELECT * FROM users WHERE id = \" + user_id\n    return db.execute(query)\n",
   "language": "python",
-  "filename": "views.py",
-  "analysis_options": {
-    "enable_llm": false
-  }
+  "filename": "views.py"
 }
 ```
 
@@ -165,7 +162,6 @@ CORS 只限制浏览器读取响应，不能阻止跨站表单提交；这道校
 | `source_code` | string | 是 | 不能为空或仅含空白字符；长度上限由配置 `MAX_SOURCE_CODE_CHARS` 决定（默认 200000 字符） |
 | `language` | string \| null | 否 | 小写标识，匹配 `^[a-z0-9+#._-]+$`，最长 32；省略时由后端自动识别，见[语言识别](#语言识别) |
 | `filename` | string \| null | 否 | **仅作展示**，不参与任何文件系统操作；完整规则见[文件名校验](#文件名校验) |
-| `analysis_options.enable_llm` | boolean | 否 | 默认 `false`。**请求开关和服务端总开关 `LLM_ENABLED` 必须同时为 `true`** 才会发起模型调用；服务端未启用时报 `skipped`，配置缺失时报 `unavailable`，**都不会导致扫描失败** |
 
 JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固定为 `null`。
 
@@ -181,7 +177,6 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 |---|---|---|---|
 | `file` | file | 是 | 待扫描的文件。**必须带扩展名**，扩展名决定文件类型 |
 | `language` | string | 否 | 显式指定语言，**优先级高于扩展名与内容推断** |
-| `enable_llm` | boolean | 否 | 默认 `false` |
 
 **处理流程与安全边界：**
 
@@ -362,7 +357,7 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 | `preview_fingerprint` | string \| null | `null` | 实际提交文本的 SHA-256；正式审计时必须与 `redacted_request` 一致 |
 
 
-前端先请求 `preview_only=true`，再由用户打开 LLM 开关并点击确认。未编辑时省略 `redacted_request`，沿用服务端指纹。编辑后提交完整编辑稿及其 UTF-8 SHA-256。后端重新生成自动脱敏基线，核对所选文本的指纹。
+前端先请求 `preview_only=true`，再由用户在发送确认区核对并点击确认。未编辑时省略 `redacted_request`，沿用服务端指纹。编辑后提交完整编辑稿及其 UTF-8 SHA-256。后端重新生成自动脱敏基线，核对所选文本的指纹。
 
 - `parsed` 基于本次选定的文本，列出请求行、头与参数名称、行号及正文摘要。`redacted_request` 是该文本的全文。
 - `edited` 表示该文本与基线有差异。`redaction` 始终记录基线的替换数量与类别。
@@ -672,16 +667,15 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 
 ### 开关与配置
 
-两层开关必须同时打开：
-
-1. 服务端环境变量 `LLM_ENABLED=true`（总开关，默认 `false`）；
-2. 请求体中的 `analysis_options.enable_llm=true`（默认 `false`）。
-
-任一层未打开都不会发起模型调用。配置项（均在后端环境变量或本地 `.env` 中）：
+只有一个开关：服务端环境变量 `LLM_ENABLED=true`（默认 `false`），
+并且地址、密钥与模型名齐全时才会发起模型调用。
+请求体里没有单独的分析器开关；未启用或配置缺失时，
+`analyzer_status` 会如实报告 `skipped` / `unavailable`。
+配置项（均在后端环境变量或本地 `.env` 中）：
 
 | 变量 | 默认值 | 说明 |
 |---|---|---|
-| `LLM_ENABLED` | `false` | 总开关。`false` 时即使请求打开也不会调用模型 |
+| `LLM_ENABLED` | `false` | 总开关。`false` 时源码扫描与请求审计都不会调用模型 |
 | `LLM_BASE_URL` | 空 | OpenAI-compatible 服务地址，须含版本路径；公网必须 `https`，`http` 仅允许 localhost/私有 IP |
 | `LLM_API_KEY` | 空 | 真实密钥只放本地 `.env`；缺失时 LLM 报 `unavailable`，其余分析照常 |
 | `LLM_MODEL` | 空 | 模型名 |
@@ -868,8 +862,8 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
     "message": "请求参数校验未通过，请检查提交的内容。",
     "details": [
       {
-        "field": "analysis_options.enable_llmm",
-        "message": "不支持的字段，请检查字段名是否拼写正确。"
+        "field": "finding.severity",
+        "message": "字段取值不合法。"
       }
     ]
   }

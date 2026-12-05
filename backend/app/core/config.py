@@ -70,7 +70,7 @@ class Settings(BaseSettings):
     # 单次同步扫描的总预算（秒）。
     #
     # 它是"软"预算：本地语言识别与正则匹配无法中途打断，已经发出的网络请求
-    # 也只能靠自身超时结束。因此本值用于两件事——超过后不再启动新的可选分析器，
+    # 也只能靠自身超时结束。因此本值用于两件事——超过后不再启动 LLM 分析，
     # 以及将 LLM 调用和重试限制在剩余时间内。
     scan_timeout_seconds: float = Field(default=60.0, gt=0, le=600)
     # 单个上传文件大小上限（字节），默认 1 MB。由阶段 5 的上传接口使用。
@@ -80,8 +80,9 @@ class Settings(BaseSettings):
     max_http_request_chars: int = Field(default=64_000, gt=0, le=1_000_000)
 
     # --- LLM 分析器 ---
-    # 总开关。为 False 时即使请求里 enable_llm=True 也不会发起模型调用——
-    # 这是让"代码不离开本机"成为一个可强制执行的配置，而不是一句口头承诺。
+    # 总开关，也是唯一开关：请求里没有单独的分析器开关。
+    # 为 False 时源码扫描与请求审计都不会发起模型调用——
+    # 这是让“代码不离开本机”成为一个可强制执行的配置，而不是一句口头承诺。
     llm_enabled: bool = False
     # OpenAI-compatible 服务地址，例如 https://api.example.com/v1。
     # 只接受 http(s)，由客户端再次校验。

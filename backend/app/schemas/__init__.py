@@ -21,7 +21,6 @@ from app.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
 from app.schemas.finding import Finding, make_finding_id
 from app.schemas.scan import (
     DEFAULT_DISCLAIMER,
-    AnalysisOptions,
     AnalyzerStatus,
     ScanRequest,
     ScanResponse,
@@ -32,7 +31,6 @@ from app.schemas.scan import (
 __all__ = [
     "DEFAULT_DISCLAIMER",
     "SEVERITY_RANK",
-    "AnalysisOptions",
     "AnalyzerName",
     "AnalyzerState",
     "AnalyzerStatus",

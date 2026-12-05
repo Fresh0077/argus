@@ -63,36 +63,32 @@ def run_scan(
     llm_ms: int | None = None
     llm_error: str | None = None
 
-    if request.analysis_options.enable_llm:
-        llm_started = time.perf_counter()
-        remaining = deadline - llm_started
-        if remaining <= 0:
-            llm_error = _deadline_reason("LLM")
-        else:
-            try:
-                llm_outcome = detect_llm_findings(
-                    request.source_code,
-                    features.language,
-                    features=features,
-                    client=llm_client,
-                    timeout_seconds=min(settings.llm_timeout_seconds, remaining),
-                    total_timeout_seconds=remaining,
-                )
-            except Exception as exc:  # noqa: BLE001 - 分析器不得拖垮整次扫描
-                llm_error = _unexpected_reason("LLM", exc)
-        llm_ms = int((time.perf_counter() - llm_started) * 1000)
-        if llm_outcome is not None:
-            findings = _sorted_by_location(llm_outcome.findings)
+    # 是否出网完全由服务端配置决定：LLM_ENABLED、地址、密钥与模型名齐全时
+    # 才会真正发起请求；否则检测器返回 skipped / unavailable，不在这里猜测。
+    llm_started = time.perf_counter()
+    remaining = deadline - llm_started
+    if remaining <= 0:
+        llm_error = _deadline_reason("LLM")
+    else:
+        try:
+            llm_outcome = detect_llm_findings(
+                request.source_code,
+                features.language,
+                features=features,
+                client=llm_client,
+                timeout_seconds=min(settings.llm_timeout_seconds, remaining),
+                total_timeout_seconds=remaining,
+            )
+        except Exception as exc:  # noqa: BLE001 - 分析器不得拖垮整次扫描
+            llm_error = _unexpected_reason("LLM", exc)
+    llm_ms = int((time.perf_counter() - llm_started) * 1000)
+    if llm_outcome is not None:
+        findings = _sorted_by_location(llm_outcome.findings)
 
     analyzer_status = [
         _language_status(features, extraction_ms),
         _feature_status(),
-        _llm_status(
-            request.analysis_options.enable_llm,
-            llm_outcome,
-            llm_ms,
-            llm_error,
-        ),
+        _llm_status(llm_outcome, llm_ms, llm_error),
     ]
 
     status = (
@@ -161,23 +157,15 @@ def _feature_status() -> AnalyzerStatus:
 
 
 def _llm_status(
-    enabled: bool,
     outcome: LlmOutcome | None,
     duration_ms: int | None,
     error_reason: str | None = None,
 ) -> AnalyzerStatus:
     """LLM 分析的状态。
 
-    未启用时耗时为空；已启用时如实记录耗时，包括配置缺失与调用失败。
+    服务端未启用或缺少配置时由检测器返回 skipped / unavailable，
+    这里只如实转述；实际尝试过调用时记录耗时。
     """
-    if not enabled:
-        return AnalyzerStatus(
-            name=AnalyzerName.LLM,
-            state=AnalyzerState.SKIPPED,
-            reason="本次请求未启用 LLM 分析。",
-            findings_count=0,
-        )
-
     if error_reason is not None or outcome is None:
         return AnalyzerStatus(
             name=AnalyzerName.LLM,

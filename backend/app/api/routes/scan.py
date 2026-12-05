@@ -38,7 +38,7 @@ from app.core.uploads import (
 )
 from app.schemas.enums import ErrorCode
 from app.schemas.errors import ErrorDetail
-from app.schemas.scan import AnalysisOptions, ScanRequest, ScanResponse, validate_display_filename
+from app.schemas.scan import ScanRequest, ScanResponse, validate_display_filename
 from app.services.history_service import save_scan
 from app.services.scan_service import run_scan
 
@@ -107,15 +107,6 @@ async def scan_upload(
     language: Annotated[
         str | None, Form(description="可选的显式语言标识；省略时按扩展名推断")
     ] = None,
-    enable_llm: Annotated[
-        bool,
-        Form(
-            description=(
-                "是否启用 LLM 分析；服务端 LLM_ENABLED=false 或缺少配置时"
-                "会分别报告 skipped 或 unavailable"
-            )
-        ),
-    ] = False,
 ) -> ScanResponse:
     """校验上传文件并返回与 `/scan` 一致的响应。"""
     filename = _require_filename(file)
@@ -131,7 +122,6 @@ async def scan_upload(
         source_code=source_code,
         filename=filename,
         language=language,
-        enable_llm=enable_llm,
     )
     return await run_in_threadpool(_scan_and_save, request, source_encoding)
 
@@ -178,7 +168,6 @@ def _build_request(
     source_code: str,
     filename: str,
     language: str | None,
-    enable_llm: bool,
 ) -> ScanRequest:
     """把上传内容组装成与 JSON 入口相同的请求模型。
 
@@ -193,7 +182,6 @@ def _build_request(
             # 优先采用调用方显式指定的语言，否则按扩展名推断。
             language=language,
             filename=filename,
-            analysis_options=AnalysisOptions(enable_llm=enable_llm),
         )
     except ValidationError as exc:
         raise ApiError(

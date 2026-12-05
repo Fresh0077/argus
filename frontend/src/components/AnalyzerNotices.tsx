@@ -1,7 +1,6 @@
 import { Alert, Space } from 'antd';
 import { analyzerNameLabel, analyzerStateMeta } from '../constants/labels';
 import type { AnalyzerState, AnalyzerStatus } from '../types/scan';
-import type { RequestedAnalyzers } from '../types/ui';
 
 const ALERT_TYPE: Record<AnalyzerState, 'info' | 'warning' | 'error'> = {
   success: 'info',
@@ -13,21 +12,11 @@ const ALERT_TYPE: Record<AnalyzerState, 'info' | 'warning' | 'error'> = {
 /**
  * 是否值得展开成提示。
  *
- * - 失败与不可用始终展示；
- * - 用户主动关闭的 LLM 只保留标签，不再占用大块空间；
- * - 其他跳过（例如语言未识别导致线索提取跳过）仍然展示，因为它可能被误读。
+ * 所有非成功状态都展示原因：LLM 是否执行完全由服务端配置决定，
+ * 用户看不到开关，因此“跳过”同样需要解释。
  */
-function shouldShow(status: AnalyzerStatus, requested: RequestedAnalyzers): boolean {
-  if (status.state === 'failed' || status.state === 'unavailable') {
-    return true;
-  }
-  if (status.state !== 'skipped') {
-    return false;
-  }
-  if (status.name === 'llm') {
-    return requested.llm;
-  }
-  return true;
+function shouldShow(status: AnalyzerStatus): boolean {
+  return status.state !== 'success';
 }
 
 /**
@@ -36,14 +25,8 @@ function shouldShow(status: AnalyzerStatus, requested: RequestedAnalyzers): bool
  * 标签上的 tooltip 不足以承载“LLM 未配置”这类关键信息，
  * 因此这里逐条展示原因，避免用户误以为“没发现问题 = 安全”。
  */
-export default function AnalyzerNotices({
-  statuses,
-  requested,
-}: {
-  statuses: AnalyzerStatus[];
-  requested: RequestedAnalyzers;
-}) {
-  const notices = statuses.filter((status) => shouldShow(status, requested));
+export default function AnalyzerNotices({ statuses }: { statuses: AnalyzerStatus[] }) {
+  const notices = statuses.filter(shouldShow);
 
   if (notices.length === 0) {
     return null;

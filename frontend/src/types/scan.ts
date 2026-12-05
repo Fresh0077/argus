@@ -119,16 +119,11 @@ export interface ScanResponse {
   disclaimer: string;
 }
 
-export interface AnalysisOptions {
-  enable_llm: boolean;
-}
-
 /** `POST /api/v1/scan` 的 JSON 请求体。 */
 export interface ScanRequest {
   source_code: string;
   language?: string | null;
   filename?: string | null;
-  analysis_options?: AnalysisOptions;
 }
 
 export interface ErrorDetail {

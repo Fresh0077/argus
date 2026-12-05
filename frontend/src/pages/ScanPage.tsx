@@ -7,7 +7,7 @@ import { ApiError, scanCode, scanUpload } from '../services/apiClient';
 import { toScanErrorInfo } from '../services/scanErrors';
 import type { RepairContext } from '../types/repair';
 import type { ScanResponse } from '../types/scan';
-import type { InputMode, RequestedAnalyzers, ScanErrorInfo } from '../types/ui';
+import type { InputMode, ScanErrorInfo } from '../types/ui';
 
 const RequestAuditPage = lazy(() => import('./RequestAuditPage'));
 
@@ -17,7 +17,6 @@ type ScanState =
   | {
       status: 'success';
       result: ScanResponse;
-      requested: RequestedAnalyzers;
       repairContext: RepairContext | null;
       repairUnavailableReason?: string;
     }
@@ -88,7 +87,6 @@ export default function ScanPage() {
   const [sourceCode, setSourceCode] = useState('');
   const [language, setLanguage] = useState<string | undefined>(undefined);
   const [fileList, setFileList] = useState<UploadFile[]>([]);
-  const [enableLlm, setEnableLlm] = useState(false);
   const [scanState, setScanState] = useState<ScanState>({ status: 'idle' });
 
   const abortRef = useRef<AbortController | null>(null);
@@ -111,8 +109,6 @@ export default function ScanPage() {
   const repairContext = scanState.status === 'success' ? scanState.repairContext : null;
   const repairUnavailableReason =
     scanState.status === 'success' ? scanState.repairUnavailableReason : undefined;
-  const requestedAnalyzers: RequestedAnalyzers =
-    scanState.status === 'success' ? scanState.requested : { llm: enableLlm };
 
   /** 输入变化后旧结果不再对应当前代码，清掉以免误读。 */
   const invalidateResult = () => {
@@ -147,11 +143,6 @@ export default function ScanPage() {
     invalidateResult();
   };
 
-  const handleEnableLlmChange = (enabled: boolean) => {
-    setEnableLlm(enabled);
-    invalidateResult();
-  };
-
   const handleScan = async () => {
     // 用 ref 而不是组件状态做第一道去重，避免极短时间内重复点击。
     if (abortRef.current) {
@@ -172,8 +163,6 @@ export default function ScanPage() {
     abortRef.current = controller;
     setScanState({ status: 'loading' });
 
-    const requested: RequestedAnalyzers = { llm: enableLlm };
-    const analysisOptions = { enable_llm: requested.llm };
     // 记录本次真正提交的内容，避免修复建议误用用户之后修改的文本。
     const submittedSource = sourceCode;
     const mode = inputMode;
@@ -182,7 +171,6 @@ export default function ScanPage() {
       let response: ScanResponse;
       if (mode === 'upload' && file) {
         response = await scanUpload(file, {
-          analysisOptions,
           language,
           signal: controller.signal,
         });
@@ -191,7 +179,6 @@ export default function ScanPage() {
           {
             source_code: submittedSource,
             language: language ?? null,
-            analysis_options: analysisOptions,
           },
           { signal: controller.signal },
         );
@@ -209,7 +196,6 @@ export default function ScanPage() {
       setScanState({
         status: 'success',
         result: response,
-        requested,
         repairContext: repair.context,
         repairUnavailableReason: repair.reason,
       });
@@ -245,7 +231,6 @@ export default function ScanPage() {
     setSourceCode('');
     setFileList([]);
     setLanguage(undefined);
-    setEnableLlm(false);
     setScanState({ status: 'idle' });
   };
 
@@ -291,8 +276,6 @@ export default function ScanPage() {
               onLanguageChange={handleLanguageChange}
               fileList={fileList}
               onFileListChange={handleFileListChange}
-              enableLlm={enableLlm}
-              onEnableLlmChange={handleEnableLlmChange}
               canScan={canScan}
               scanning={scanning}
               onScan={() => {
@@ -307,7 +290,6 @@ export default function ScanPage() {
               result={result}
               loading={scanning}
               error={error}
-              requestedAnalyzers={requestedAnalyzers}
               repairContext={repairContext}
               repairUnavailableReason={repairUnavailableReason}
               onRetry={() => {

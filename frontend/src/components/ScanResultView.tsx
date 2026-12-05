@@ -2,7 +2,6 @@ import { Tabs } from 'antd';
 import type { ReactNode } from 'react';
 import type { RepairContext } from '../types/repair';
 import type { ScanResponse } from '../types/scan';
-import type { RequestedAnalyzers } from '../types/ui';
 import CodeFeaturesPanel from './CodeFeaturesPanel';
 import FindingExplorer from './FindingExplorer';
 import NoFindingsNotice from './NoFindingsNotice';
@@ -17,12 +16,10 @@ import SeverityStats from './SeverityStats';
  */
 export default function ScanResultView({
   result,
-  requested,
   repairContext,
   repairUnavailableReason,
 }: {
   result: ScanResponse;
-  requested: RequestedAnalyzers;
   repairContext?: RepairContext | null;
   repairUnavailableReason?: string;
 }) {
@@ -32,7 +29,7 @@ export default function ScanResultView({
     {
       key: 'overview',
       label: '概览',
-      children: <ScanOverview result={result} requested={requested} />,
+      children: <ScanOverview result={result} />,
     },
     {
       key: 'features',
@@ -52,7 +49,7 @@ export default function ScanResultView({
               repairUnavailableReason={repairUnavailableReason}
             />
           ) : (
-            <NoFindingsNotice statuses={result.analyzer_status} requested={requested} />
+            <NoFindingsNotice statuses={result.analyzer_status} />
           )}
         </>
       ),

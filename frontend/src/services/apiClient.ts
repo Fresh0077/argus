@@ -9,7 +9,6 @@ import type {
   RequestAuditResponse,
 } from '../types/requestAudit';
 import type {
-  AnalysisOptions,
   ApiErrorBody,
   ErrorDetail,
   HealthResponse,
@@ -295,7 +294,6 @@ export async function scanCode(
 }
 
 interface UploadScanOptions {
-  analysisOptions: AnalysisOptions;
   language?: string;
   signal?: AbortSignal;
 }
@@ -306,7 +304,6 @@ export async function scanUpload(
 ): Promise<ScanResponse> {
   const formData = new FormData();
   formData.append('file', file, file.name);
-  formData.append('enable_llm', String(options.analysisOptions.enable_llm));
   if (options.language) {
     formData.append('language', options.language);
   }

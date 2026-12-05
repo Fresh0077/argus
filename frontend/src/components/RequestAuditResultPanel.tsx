@@ -13,7 +13,6 @@ interface RequestAuditResultPanelProps {
   onPreviewTextChange: (value: string) => void;
   loading: 'preview' | 'audit' | null;
   error: ScanErrorInfo | null;
-  enableLlm: boolean;
   onAudit: () => void;
   onRetry: () => void;
   onEditAgain: () => void;
@@ -26,7 +25,6 @@ export default function RequestAuditResultPanel({
   onPreviewTextChange,
   loading,
   error,
-  enableLlm,
   onAudit,
   onRetry,
   onEditAgain,
@@ -119,29 +117,23 @@ export default function RequestAuditResultPanel({
       </Card>
 
       {response.preview_only ? (
-        enableLlm ? (
-          <Card className="panel-card" title="发送确认">
-            <Space direction="vertical" size="middle" className="request-audit__confirm">
-              <Typography.Text type="secondary">
-                请核对剩余敏感内容。确认后，将按模型输入上限发送上方文本。
-              </Typography.Text>
-              <Button
-                type="primary"
-                size="large"
-                block
-                icon={<SendOutlined />}
-                disabled={!previewText.trim()}
-                onClick={onAudit}
-              >
-                确认发送并审计
-              </Button>
-            </Space>
-          </Card>
-        ) : (
-          <Typography.Text type="secondary" className="request-audit__no-llm">
-            本次仅完成解析与脱敏。开启 LLM 并确认发送后才会产生审计发现。
-          </Typography.Text>
-        )
+        <Card className="panel-card" title="发送确认">
+          <Space direction="vertical" size="middle" className="request-audit__confirm">
+            <Typography.Text type="secondary">
+              请核对剩余敏感内容。确认后，将按模型输入上限发送上方文本。
+            </Typography.Text>
+            <Button
+              type="primary"
+              size="large"
+              block
+              icon={<SendOutlined />}
+              disabled={!previewText.trim()}
+              onClick={onAudit}
+            >
+              确认发送并审计
+            </Button>
+          </Space>
+        </Card>
       ) : (
         <>
           <AuditResultCard response={response} />

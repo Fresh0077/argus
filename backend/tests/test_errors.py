@@ -18,6 +18,7 @@ from app.core.errors import GENERIC_INTERNAL_MESSAGE, register_exception_handler
 from app.main import app as real_app
 from app.schemas.enums import ErrorCode
 from app.schemas.errors import ErrorBody, ErrorDetail, ErrorResponse
+from app.schemas.repair import RepairRequest
 from app.schemas.scan import ScanRequest
 
 client = TestClient(real_app)
@@ -32,6 +33,12 @@ SECRET_MARKER = "TOTALLY_SECRET_SOURCE_MARKER"
 
 @probe_app.post("/probe/scan")
 def _probe_scan(request: ScanRequest) -> dict[str, bool]:
+    return {"ok": True}
+
+
+@probe_app.post("/probe/nested")
+def _probe_nested(request: RepairRequest) -> dict[str, bool]:
+    """用带嵌套模型的请求验证字段路径前缀被正确剥离。"""
     return {"ok": True}
 
 
@@ -120,14 +127,15 @@ def test_validation_error_does_not_echo_input_for_other_field_failures() -> None
 
 
 def test_nested_field_path_is_reported() -> None:
+    """嵌套字段的路径只保留字段名，不带 body 等位置前缀。"""
     response = probe_client.post(
-        "/probe/scan",
-        json={"source_code": "x = 1", "analysis_options": {"enable_llmm": True}},
+        "/probe/nested",
+        json={"finding": {"severity": "bogus"}},
     )
 
     assert response.status_code == 422
     fields = [detail["field"] for detail in response.json()["error"]["details"]]
-    assert "analysis_options.enable_llmm" in fields
+    assert "finding.severity" in fields
 
 
 def test_missing_body_is_reported_as_validation_error() -> None:
@@ -165,7 +173,7 @@ def test_extra_field_message_is_localized() -> None:
     """Pydantic 的英文提示应被替换为中文说明。"""
     response = probe_client.post(
         "/probe/scan",
-        json={"source_code": "x = 1", "analysis_options": {"enable_llmm": True}},
+        json={"source_code": "x = 1", "unknown_option": True},
     )
 
     message = response.json()["error"]["details"][0]["message"]

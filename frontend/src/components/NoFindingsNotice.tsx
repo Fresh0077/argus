@@ -1,14 +1,7 @@
 import { Alert } from 'antd';
 import type { AnalyzerStatus } from '../types/scan';
-import type { RequestedAnalyzers } from '../types/ui';
 
-export default function NoFindingsNotice({
-  statuses,
-  requested,
-}: {
-  statuses: AnalyzerStatus[];
-  requested: RequestedAnalyzers;
-}) {
+export default function NoFindingsNotice({ statuses }: { statuses: AnalyzerStatus[] }) {
   const llm = statuses.find((status) => status.name === 'llm');
   if (llm?.state === 'success') {
     return <Alert showIcon type="info" message="模型在本次输入范围内未报告候选问题"
@@ -17,7 +10,7 @@ export default function NoFindingsNotice({
   return (
     <Alert
       showIcon
-      type={requested.llm ? 'warning' : 'info'}
+      type={llm?.state === 'failed' ? 'warning' : 'info'}
       message="本次没有可用的 LLM 审计结果"
       description={llm?.reason ?? '请在概览中查看分析器状态。'}
     />

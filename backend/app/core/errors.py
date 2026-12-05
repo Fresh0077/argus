@@ -178,7 +178,7 @@ def _field_path(location: tuple[object, ...]) -> str | None:
     """把 Pydantic 的 ``loc`` 转成对外字段路径。
 
     去掉 ``body``/``query`` 这类位置前缀，只保留真正的字段名，
-    例如 ``("body", "analysis_options", "enable_llm")`` → ``"analysis_options.enable_llm"``。
+    例如 ``("body", "finding", "severity")`` → ``"finding.severity"``。
     """
     parts = [str(part) for part in location if str(part) not in _HIDDEN_LOCATION_PARTS]
     if not parts:

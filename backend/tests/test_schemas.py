@@ -14,7 +14,6 @@ from app.schemas.enums import AnalyzerName, AnalyzerState, FindingSource, ScanSt
 from app.schemas.finding import MAX_EVIDENCE_CHARS, Finding, make_finding_id
 from app.schemas.scan import (
     DEFAULT_DISCLAIMER,
-    AnalysisOptions,
     AnalyzerStatus,
     ScanRequest,
     ScanResponse,
@@ -298,7 +297,6 @@ def test_valid_scan_request_is_accepted() -> None:
     assert request.source_code == "print('hello')"
     assert request.language is None
     assert request.filename is None
-    assert request.analysis_options.enable_llm is False
 
 
 @pytest.mark.parametrize("code", ["", "   ", "\n\n\t  \r\n"])
@@ -350,11 +348,6 @@ def test_unknown_extra_field_in_request_is_rejected() -> None:
     """请求体字段拼错时应显式报错，而不是静默忽略导致配置看起来没生效。"""
     with pytest.raises(ValidationError):
         ScanRequest(source_code="x = 1", source_codee="typo")
-
-
-def test_unknown_option_in_analysis_options_is_rejected() -> None:
-    with pytest.raises(ValidationError):
-        AnalysisOptions(enable_llmm=True)
 
 
 # ---------------------------------------------------------------------------

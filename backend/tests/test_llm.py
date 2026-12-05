@@ -811,7 +811,6 @@ def test_scan_with_llm_requested_but_server_disabled(monkeypatch: pytest.MonkeyP
     request = ScanRequest(
         source_code=SOURCE,
         language="python",
-        analysis_options={"enable_llm": True},
     )
     response = run_scan(request, llm_client=_FakeCompleter(_raw([_item()])))
     status = _status(response, AnalyzerName.LLM)
@@ -828,7 +827,6 @@ def test_scan_with_llm_missing_key_keeps_features(
     request = ScanRequest(
         source_code=SOURCE,
         language="python",
-        analysis_options={"enable_llm": True},
     )
     response = run_scan(request, llm_client=_FakeCompleter(_raw([_item()])))
     status = _status(response, AnalyzerName.LLM)
@@ -857,7 +855,6 @@ def test_scan_adds_llm_only_finding(monkeypatch: pytest.MonkeyPatch) -> None:
     request = ScanRequest(
         source_code=LLM_ONLY_SOURCE,
         language="python",
-        analysis_options={"enable_llm": True},
     )
     response = run_scan(request, llm_client=client)
 
@@ -879,7 +876,6 @@ def test_scan_llm_failure_returns_no_findings(
     request = ScanRequest(
         source_code=SOURCE,
         language="python",
-        analysis_options={"enable_llm": True},
     )
     response = run_scan(request, llm_client=_FakeCompleter(LlmTimeoutError("timeout")))
 
@@ -897,7 +893,6 @@ def test_scan_llm_never_sees_api_key_in_prompt(monkeypatch: pytest.MonkeyPatch) 
     request = ScanRequest(
         source_code=SOURCE,
         language="python",
-        analysis_options={"enable_llm": True},
     )
     run_scan(request, llm_client=client)
     system, user = client.calls[0]

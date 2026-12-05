@@ -24,7 +24,7 @@ from app.core.config import PROJECT_ROOT, settings
 from app.main import app
 from app.schemas.enums import ErrorCode
 from app.schemas.scan import ScanRequest, ScanResponse
-from app.services import history_service
+from app.services import history_service, scan_service
 from app.services.history_service import (
     HistoryDisabledError,
     HistoryNotFoundError,
@@ -50,11 +50,21 @@ def history_db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setattr(settings, "history_enabled", True)
     path = tmp_path / "history" / "argus_history.db"
     monkeypatch.setattr(settings, "history_db_path", str(path))
-    # make_scan 使用假客户端；这里固定 LLM 配置，避免本机 .env 影响。
     monkeypatch.setattr(settings, "llm_enabled", True)
     monkeypatch.setattr(settings, "llm_base_url", "https://llm.test/v1")
     monkeypatch.setattr(settings, "llm_api_key", SecretStr("test-key"))
     monkeypatch.setattr(settings, "llm_model", "test-model")
+
+    # 接口测试走真实的扫描编排，没有注入点；把客户端换成假实现，
+    # 保证整组测试既产生发现，又绝不访问网络。
+    real_detect = scan_service.detect_llm_findings
+
+    def _detect_with_fake_client(*args: object, **kwargs: object):
+        if kwargs.get("client") is None:
+            kwargs["client"] = FakeCompleter()
+        return real_detect(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(scan_service, "detect_llm_findings", _detect_with_fake_client)
     return path
 
 
@@ -95,7 +105,6 @@ def make_scan(
             source_code=source_code,
             language=language,
             filename=filename,
-            analysis_options={"enable_llm": True},
         ),
         llm_client=FakeCompleter(),
     )

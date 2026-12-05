@@ -9,11 +9,6 @@ export interface ScanErrorInfo {
   details: string[];
 }
 
-/** 发起扫描时用户是否授权把代码发送给第三方 LLM。 */
-export interface RequestedAnalyzers {
-  llm: boolean;
-}
-
 /** 结果列表的客户端筛选条件；空数组表示该维度不过滤。 */
 export interface FindingFilterState {
   severities: string[];
