@@ -12,8 +12,9 @@
 - 数据库路径来自服务端配置，不接受任何请求参数；
 - 数据库错误对外的说明是固定文案，不包含文件路径或 SQL 语句。
 
-数据库版本：``schema_meta.schema_version`` 当前为 1。
-若文件由更新版本的程序创建（version > 1），读写会报"不可用"而不是
+数据库版本：``schema_meta.schema_version`` 当前为 2。
+版本 2 新增 ``request_audit_history`` 表；旧版本（1）会自动升级到 2。
+若文件由更新版本的程序创建（version > 2），读写会报"不可用"而不是
 按旧结构强读——那可能读出错误数据。
 """
 
@@ -44,7 +45,7 @@ from app.schemas.scan import AnalyzerStatus, ScanResponse, SeverityCounts
 logger = logging.getLogger(__name__)
 
 #: 当前程序支持的数据库结构版本。
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 _METADATA_COLUMNS = (
     "scan_id, created_at, filename, language, status, source_encoding, "
@@ -75,6 +76,30 @@ CREATE TABLE IF NOT EXISTS scan_history (
 
 CREATE INDEX IF NOT EXISTS idx_scan_history_created_at
     ON scan_history (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS request_audit_history (
+    audit_id                  TEXT PRIMARY KEY,
+    created_at                TEXT NOT NULL,
+    method                    TEXT NOT NULL,
+    path                      TEXT NOT NULL,
+    scheme                    TEXT,
+    http_version              TEXT NOT NULL,
+    status                    TEXT NOT NULL,
+    duration_ms               INTEGER NOT NULL,
+    total_findings            INTEGER NOT NULL,
+    severity_counts_json      TEXT NOT NULL,
+    source_counts_json        TEXT NOT NULL,
+    redaction_count           INTEGER NOT NULL,
+    redaction_categories_json TEXT NOT NULL,
+    edited                    INTEGER NOT NULL,
+    llm_invoked               INTEGER NOT NULL,
+    llm_input_json            TEXT,
+    findings_json             TEXT NOT NULL,
+    analyzer_status_json      TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_request_audit_history_created_at
+    ON request_audit_history (created_at DESC);
 """
 
 
@@ -110,7 +135,7 @@ def _validate_pagination(page: int, page_size: int) -> None:
 
 
 @contextmanager
-def _connection() -> Iterator[sqlite3.Connection]:
+def history_connection() -> Iterator[sqlite3.Connection]:
     """打开数据库连接、确保表结构存在，并在离开时关闭。
 
     每次操作使用独立连接而不是全局连接：FastAPI 的同步路由运行在线程池里，
@@ -166,6 +191,13 @@ def _ensure_schema(connection: sqlite3.Connection) -> None:
             "请升级程序或改用新的数据库文件。"
         )
 
+    if version < SCHEMA_VERSION:
+        # 只做增量建表（上面的 executescript 已完成），再更新版本号。
+        connection.execute(
+            "UPDATE schema_meta SET value = ? WHERE key = 'schema_version'",
+            (str(SCHEMA_VERSION),),
+        )
+
 
 
 def save_scan(response: ScanResponse, *, filename: str | None, source_code: str | None = None) -> bool:
@@ -213,7 +245,7 @@ def save_scan(response: ScanResponse, *, filename: str | None, source_code: str 
     )
 
     try:
-        with _connection() as connection:
+        with history_connection() as connection:
             connection.execute(
                 f"INSERT OR REPLACE INTO scan_history ({_COLUMNS}) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -245,7 +277,7 @@ def list_history(page: int, page_size: int) -> HistoryListResponse:
         )
 
     offset = (page - 1) * page_size
-    with _connection() as connection:
+    with history_connection() as connection:
         total = int(
             connection.execute("SELECT COUNT(*) AS total FROM scan_history").fetchone()[
                 "total"
@@ -280,7 +312,7 @@ def get_history(scan_id: str) -> HistoryDetail:
     if not settings.history_enabled:
         raise HistoryDisabledError("扫描历史功能未启用。")
 
-    with _connection() as connection:
+    with history_connection() as connection:
         row = connection.execute(
             f"SELECT {_COLUMNS} FROM scan_history WHERE scan_id = ?",
             (scan_id,),
@@ -299,7 +331,7 @@ def delete_history(scan_id: str) -> bool:
     if not settings.history_enabled:
         raise HistoryDisabledError("扫描历史功能未启用。")
 
-    with _connection() as connection:
+    with history_connection() as connection:
         cursor = connection.execute(
             "DELETE FROM scan_history WHERE scan_id = ?", (scan_id,)
         )

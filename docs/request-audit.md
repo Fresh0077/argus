@@ -263,4 +263,28 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
 - 预览允许手动编辑，编辑后以编辑文本为准发送；把真实凭证重新写回预览属于用户操作，
   服务端不会再次脱敏。
 - LLM 判断不可复现，且会受报文表述影响；所有结果都需要人工复核。
-- 没有历史与报告：请求包审计结果不进入扫描历史，也不会生成报告。
+- 请求审计有独立历史与报告，但只保存元数据、发现与分析器状态；
+  不保存原始报文或完整脱敏报文，不能从历史重新审计。
+
+
+## 11. 历史与报告
+
+正式审计（`preview_only=false` 且确认发送）完成后写入 `request_audit_history` 表：
+
+- 保存：审计编号、时间、方法、路径、协议、HTTP 版本、状态、耗时、摘要、
+  发现、分析器状态、脱敏数量/类别、是否编辑、是否调用 LLM、模型输入范围；
+- **不保存**：原始报文、完整脱敏报文；
+- 写入失败不影响本次审计响应，`history_status` 报 `failed`；
+- 历史关闭时 `history_status=disabled`，不写库。
+
+接口：
+
+```text
+GET    /api/v1/audit/request/history
+GET    /api/v1/audit/request/history/{audit_id}
+DELETE /api/v1/audit/request/history/{audit_id}
+GET    /api/v1/audit/request/history/{audit_id}/report?format=json|markdown
+```
+
+报告与源码扫描报告共用 Markdown 渲染工具（转义、表格、发现区块），
+但数据组装独立；报告不包含原始报文或完整脱敏报文。

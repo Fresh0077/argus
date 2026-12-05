@@ -288,4 +288,6 @@ class RequestAuditResponse(BaseModel):
     duration_ms: int = Field(ge=0)
     llm_invoked: bool = False
     llm_input: ModelInputCoverage | None = None
+    #: 正式审计写入历史的结果；预览阶段为 None。
+    history_status: Literal["saved", "disabled", "failed"] | None = None
     disclaimer: str = REQUEST_AUDIT_DISCLAIMER

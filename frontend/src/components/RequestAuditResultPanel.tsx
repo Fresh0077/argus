@@ -3,6 +3,7 @@ import { Alert, Button, Card, Empty, Input, Space, Spin, Typography } from 'antd
 import type { RequestAuditResponse } from '../types/requestAudit';
 import type { ScanErrorInfo } from '../types/ui';
 import { formatModelCoverage } from '../utils/format';
+import ReportExportButtons from './ReportExportButtons';
 import RequestFindingsView from './RequestFindingsView';
 import SeverityStats from './SeverityStats';
 
@@ -150,7 +151,25 @@ function AuditResultCard({ response }: { response: RequestAuditResponse }) {
   );
 
   return (
-    <Card className="panel-card" title="审计结果">
+    <Card
+      className="panel-card"
+      title="审计结果"
+      extra={
+        response.history_status === 'saved' ? (
+          <ReportExportButtons scanId={response.audit_id} kind="request" />
+        ) : null
+      }
+    >
+      {response.history_status === 'failed' || response.history_status === 'disabled' ? (
+        <Alert
+          type={response.history_status === 'failed' ? 'warning' : 'info'}
+          message={
+            response.history_status === 'failed'
+              ? '本次审计未能保存，无法导出报告。'
+              : '历史保存已关闭，本次结果仅在当前页面可用。'
+          }
+        />
+      ) : null}
       {response.status !== 'completed' ? (
         <Alert
           type="warning"

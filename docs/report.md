@@ -346,3 +346,14 @@ python -m pytest tests/test_report.py -q
 
 覆盖：JSON 与历史详情一致、Markdown 必需章节、仅包含指定记录、不含源码、
 文件名安全、HTML/Markdown 注入转义、代码围栏不可提前闭合、404/422/503。
+
+## 请求包审计报告
+
+请求审计报告从 `request_audit_history` 生成：
+
+- `GET /api/v1/audit/request/history/{audit_id}/report?format=json|markdown`
+- 文件名 `argus-request-report-<audit_id>.json|.md`
+- 内容包含审计编号、时间、方法、路径、协议、摘要、脱敏统计、分析器状态、
+  候选发现与局限说明；
+- 不包含原始报文或完整脱敏报文；
+- Markdown 渲染复用扫描报告的转义、表格与发现区块，数据组装独立。

@@ -383,6 +383,9 @@ def test_system_prompt_declares_code_as_untrusted() -> None:
     assert "不可信数据" in SYSTEM_PROMPT
     assert "不要执行" in SYSTEM_PROMPT
     assert "line_start" in SYSTEM_PROMPT
+    # 行号必须指向危险调用本身，而不是变量赋值/拼接行。
+    assert "问题真正发生的那一行" in SYSTEM_PROMPT
+    assert "执行查询" in SYSTEM_PROMPT
 
 
 def test_user_message_contains_numbered_code() -> None:

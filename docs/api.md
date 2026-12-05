@@ -379,6 +379,26 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 
 完整说明、脱敏规则与限制见 [`docs/request-audit.md`](request-audit.md)。
 
+### `GET /api/v1/audit/request/history`
+
+分页获取请求审计历史（只含元数据）。参数与源码扫描历史一致：`page`、`page_size`。
+
+### `GET /api/v1/audit/request/history/{audit_id}`
+
+读取一条请求审计历史，包含发现与分析器状态。审计编号为 16 位小写十六进制。
+
+### `DELETE /api/v1/audit/request/history/{audit_id}`
+
+删除一条请求审计历史，成功返回 204；不存在返回 404 `history_not_found`。
+
+### `GET /api/v1/audit/request/history/{audit_id}/report`
+
+导出请求审计报告，`format=json|markdown`。以附件返回，文件名
+`argus-request-report-<audit_id>.json|.md`；不包含原始报文或完整脱敏报文。
+
+历史只保存元数据、发现与分析器状态，不保存原始报文或完整脱敏报文，
+因此不能从历史重新审计。
+
 ---
 
 ## 数据结构

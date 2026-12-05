@@ -90,5 +90,7 @@ export interface RequestAuditResponse {
   duration_ms: number;
   llm_invoked: boolean;
   llm_input: ModelInputCoverage | null;
+  /** 正式审计写入历史的结果；预览阶段为 null。 */
+  history_status: 'saved' | 'disabled' | 'failed' | null;
   disclaimer: string;
 }

@@ -836,3 +836,21 @@ def test_long_request_is_audited_in_windows(
     assert len(starts) > 1
     assert starts[0] == 1
     assert response.json()["llm_input"]["included_lines"] > 1
+
+
+def test_prompt_pins_line_semantics_per_category() -> None:
+    completer = FakeCompleter('{"findings": []}')
+    detect_request_llm_findings(
+        RAW_CLEAN,
+        method="GET",
+        http_version="HTTP/1.1",
+        scheme=None,
+        content_type=None,
+        body_kind="none",
+        config=make_config(),
+        client=completer,
+    )
+    system, _ = completer.calls[0]
+    assert "行号按类别取固定位置" in system
+    assert "sensitive_data_in_url / credentials_in_plaintext / missing_csrf_token" in system
+    assert "普通 JSON / 表单字段的正常取值不是载荷" in system

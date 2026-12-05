@@ -19,7 +19,7 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 - **代码安全分析**：提交源码文本或上传单个代码文件，提取语言、行数及代码结构等特征；在显式启用并完成配置后，可调用兼容 OpenAI Chat Completions 接口的 LLM 进行语义分析，返回结构化的候选风险发现。
 - **HTTP 请求包审计**：解析用户提供的 HTTP/1.x 请求文本，对敏感字段进行脱敏，展示待发送给模型的预览；用户确认后，才会将确认后的脱敏内容交给 LLM 分析。
 
-平台还提供候选修复建议、差异预览、扫描历史以及 JSON / Markdown 报告导出。
+平台还提供候选修复建议、差异预览、扫描与请求审计历史，以及 JSON / Markdown 报告导出。
 
 > **定位声明**：ARGUS 是安全分析辅助工具，不是安全证明工具。模型结果可能误报或漏报；未发现问题不代表代码绝对安全。HTTP 请求包审计只分析报文文本，不会重放请求或访问目标服务，因此不属于 DAST，也不能据此确认服务端漏洞。
 
@@ -41,6 +41,9 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 - 采用“先预览、再确认”的两阶段流程：预览阶段不调用 LLM；确认阶段校验预览指纹后才发送用户确认的脱敏文本。
 - 支持用户检查和编辑脱敏预览内容。
 - 只分析报文中可观察到的风险信号，不推断需要服务端验证的 SQL 注入、XSS、越权等漏洞。
+
+- 正式审计结果写入独立历史，可按时间回看并导出 JSON / Markdown 报告。
+- 历史只保存元数据、发现与分析器状态，不保存原始报文或完整脱敏报文。
 
 ### 3. 候选修复建议
 
@@ -195,7 +198,16 @@ LLM_MODEL=你的模型名称
 | `DELETE` | `/api/v1/history/{scan_id}` | 删除历史记录 |
 | `GET` | `/api/v1/history/{scan_id}/report` | 导出扫描报告 |
 
-更多细节见 [`docs/api.md`](docs/api.md)、[`docs/analysis-design.md`](docs/analysis-design.md)、[`docs/request-audit.md`](docs/request-audit.md)、[`docs/security-review.md`](docs/security-review.md)。
+更多细节见：
+
+- [`docs/architecture.md`](docs/architecture.md) — 模块职责与数据流
+- [`docs/api.md`](docs/api.md) — 接口契约与示例
+- [`docs/analysis-design.md`](docs/analysis-design.md) — 分析设计
+- [`docs/request-audit.md`](docs/request-audit.md) — HTTP 请求包审计
+- [`docs/evaluation.md`](docs/evaluation.md) — 样例集与评估结果
+- [`docs/limitations.md`](docs/limitations.md) — 已知限制
+- [`docs/acceptance.md`](docs/acceptance.md) — 验收记录
+- [`docs/security-review.md`](docs/security-review.md) — 安全审查
 
 ## 测试
 
@@ -220,7 +232,16 @@ cd backend
 python -m scripts.evaluate --enable-llm
 ```
 
-评估会将样例代码发送到配置的模型服务商。**当前仓库文档未记录已完成的真实 LLM Precision、Recall 或 F1 结果**，因此不应将任何未实测指标作为项目性能结论。评估口径与局限见 [`docs/evaluation.md`](docs/evaluation.md)。
+评估会将样例发送到配置的模型服务商。2026-12-05 在本地配置的模型上运行过一次完整评估：
+
+| 样例集 | 数量 | P | R | F1 |
+|---|---:|---:|---:|---:|
+| 代码分析 | 33 | 1.000 | 1.000 | 1.000 |
+| HTTP 请求包审计 | 16 | 1.000 | 1.000 | 1.000 |
+
+这些数字只描述这两组小样例；第二次评估的提示词是在同一组样例上调整的，
+因此存在过拟合风险，不代表真实项目检出率。调整前后的对比与局限见
+[`docs/evaluation.md`](docs/evaluation.md)。
 
 ## 当前能力边界
 

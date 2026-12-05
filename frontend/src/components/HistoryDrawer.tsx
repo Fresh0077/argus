@@ -40,6 +40,7 @@ import { formatDateTime, formatDuration } from '../utils/format';
 import FindingExplorer from './FindingExplorer';
 import AnalyzerStatusList from './AnalyzerStatusList';
 import ReportExportButtons from './ReportExportButtons';
+import RequestHistoryPanel from './RequestHistoryPanel';
 import SeverityStats from './SeverityStats';
 
 const PAGE_SIZE = 10;
@@ -386,7 +387,14 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
       }
     />
   ) : (
-    <>
+    <Tabs
+      defaultActiveKey="scan"
+      items={[
+        {
+          key: 'scan',
+          label: '源码扫描',
+          children: (
+        <>
       {!enabled ? (
         <Alert
           type="warning"
@@ -488,12 +496,21 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
           </Spin>
         </>
       ) : null}
-    </>
+        </>
+          ),
+        },
+        {
+          key: 'request',
+          label: '请求审计',
+          children: <RequestHistoryPanel />,
+        },
+      ]}
+    />
   );
 
   return (
     <Drawer
-      title={detail ? '历史详情' : '扫描历史'}
+      title={detail ? '历史详情' : '历史记录'}
       open={open}
       width="min(1080px, 96vw)"
       onClose={onClose}

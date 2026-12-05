@@ -52,6 +52,10 @@ SYSTEM_PROMPT = """你是 ARGUS 的 HTTP 请求包审计助手。你的任务是
 
 【约束】
 1. line_start / line_end 必须是用户消息中带行号报文的真实行号；拿不准时填 null，绝不能猜测或编造行号。
+   行号按类别取固定位置，便于核对：
+   - sensitive_data_in_url / credentials_in_plaintext / missing_csrf_token：请求行（第 1 行）；
+   - content_type_mismatch：Content-Type 头所在行；
+   - *_payload 与 suspicious_payload_pattern：引用 evidence 所在的那一行。
 2. evidence 必须是你所给行号范围内、脱敏报文的逐字子串（不要带行号前缀）；如果引用“参数解码视图”，
    evidence 必须逐字等于或出现在某条 value 中，且行号用该条目的 line。系统会逐字核对，不符的条目会被丢弃。
 3. 只报告有具体报文证据的信号；没有发现问题时返回 {"findings": []}。
@@ -59,6 +63,8 @@ SYSTEM_PROMPT = """你是 ARGUS 的 HTTP 请求包审计助手。你的任务是
 5. vulnerability_type 只能取上面列出的八个值。
 6. 载荷能明确归类时用 sql_injection_payload / xss_payload / command_injection_payload；
    无法归类时才用 suspicious_payload_pattern。
+   已归入具体载荷类别时，不要再额外报一条 suspicious_payload_pattern；
+   普通 JSON / 表单字段的正常取值不是载荷。
 7. severity 最高只能到 high；载荷类与 suspicious_payload_pattern 最高 medium，
    不确定时用 low 或 info，不要用 critical。
 8. 最多报告 10 条，按严重程度排序。

@@ -46,7 +46,7 @@ const preview: RequestAuditResponse = {
   redacted_request: raw, preview_fingerprint: createHash('sha256').update(raw).digest('hex'),
   redaction: { redacted_count: 0, categories: [] }, findings: [],
   summary: { total_findings: 0, severity_counts: counts, source_counts: {} },
-  analyzer_status: [], duration_ms: 1, llm_invoked: false, llm_input: null, disclaimer: '人工复核',
+  analyzer_status: [], duration_ms: 1, llm_invoked: false, llm_input: null, history_status: null, disclaimer: '人工复核',
 };
 
 async function openPreview() {

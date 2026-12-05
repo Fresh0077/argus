@@ -19,11 +19,13 @@ from app.core.errors import ApiError
 from app.core.security import enforce_origin
 from app.schemas.enums import ErrorCode
 from app.schemas.http_request import RequestAuditRequest, RequestAuditResponse
+from app.core.config import settings
 from app.services.request_audit_service import (
     RequestAuditConfirmationError,
     RequestAuditPreviewOutdated,
     audit_http_request,
 )
+from app.services.request_history_service import save_request_audit
 
 router = APIRouter(tags=["request-audit"], dependencies=[Depends(enforce_origin)])
 
@@ -56,7 +58,7 @@ _ERROR_RESPONSES: dict[int | str, dict[str, object]] = {
 def audit_request(payload: RequestAuditRequest) -> RequestAuditResponse:
     """执行请求包审计；异常在这里转换成稳定的 HTTP 错误。"""
     try:
-        return audit_http_request(payload)
+        response = audit_http_request(payload)
     except RequestParseError as exc:
         raise ApiError(
             status_code=422,
@@ -75,3 +77,12 @@ def audit_request(payload: RequestAuditRequest) -> RequestAuditResponse:
             code=ErrorCode.REQUEST_PREVIEW_OUTDATED,
             message=str(exc),
         ) from exc
+
+    if response.preview_only:
+        return response
+
+    if not settings.history_enabled:
+        return response.model_copy(update={"history_status": "disabled"})
+
+    saved = save_request_audit(response)
+    return response.model_copy(update={"history_status": "saved" if saved else "failed"})

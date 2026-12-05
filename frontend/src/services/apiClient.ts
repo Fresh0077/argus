@@ -3,6 +3,10 @@ import type {
   HistoryListResponse,
 } from '../types/history';
 import type { RepairRequest, RepairSuggestion } from '../types/repair';
+import type {
+  RequestHistoryDetail,
+  RequestHistoryListResponse,
+} from '../types/requestHistory';
 import type { ReportFormat } from '../types/report';
 import type {
   RequestAuditRequest,
@@ -412,4 +416,58 @@ export async function deleteHistory(
     timeoutMs: 15_000,
     allowEmpty: true,
   });
+}
+
+
+/** 下载请求包审计报告。 */
+export async function downloadRequestReport(
+  auditId: string,
+  format: ReportFormat,
+  options: { signal?: AbortSignal } = {},
+): Promise<Blob> {
+  const query = new URLSearchParams({ format });
+  return requestFile(
+    `/api/v1/audit/request/history/${encodeURIComponent(auditId)}/report?${query.toString()}`,
+    {
+      method: 'GET',
+      signal: options.signal,
+      timeoutMs: 30_000,
+    },
+  );
+}
+
+/** 分页读取请求审计历史（只含元数据）。 */
+export async function listRequestHistory(
+  options: { page: number; pageSize: number; signal?: AbortSignal },
+): Promise<RequestHistoryListResponse> {
+  const query = new URLSearchParams({
+    page: String(options.page),
+    page_size: String(options.pageSize),
+  });
+  return requestJson<RequestHistoryListResponse>(
+    `/api/v1/audit/request/history?${query.toString()}`,
+    { method: 'GET', signal: options.signal, timeoutMs: 15_000 },
+  );
+}
+
+/** 读取一条请求审计历史详情。 */
+export async function getRequestHistory(
+  auditId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<RequestHistoryDetail> {
+  return requestJson<RequestHistoryDetail>(
+    `/api/v1/audit/request/history/${encodeURIComponent(auditId)}`,
+    { method: 'GET', signal: options.signal, timeoutMs: 15_000 },
+  );
+}
+
+/** 删除一条请求审计历史。 */
+export async function deleteRequestHistory(
+  auditId: string,
+  options: { signal?: AbortSignal } = {},
+): Promise<void> {
+  await requestJson<undefined>(
+    `/api/v1/audit/request/history/${encodeURIComponent(auditId)}`,
+    { method: 'DELETE', signal: options.signal, timeoutMs: 15_000, allowEmpty: true },
+  );
 }

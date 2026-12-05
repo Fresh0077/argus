@@ -1,7 +1,11 @@
 import { DownloadOutlined } from '@ant-design/icons';
 import { App as AntdApp, Button, Space } from 'antd';
 import { useEffect, useRef, useState } from 'react';
-import { ApiError, downloadReport } from '../services/apiClient';
+import {
+  ApiError,
+  downloadReport,
+  downloadRequestReport,
+} from '../services/apiClient';
 import type { ReportFormat } from '../types/report';
 
 const FORMAT_LABELS: Record<ReportFormat, string> = {
@@ -20,7 +24,14 @@ const FORMAT_EXTENSIONS: Record<ReportFormat, string> = {
  * 报告由后端生成，前端只负责触发下载；任何错误都以提示展示，
  * 不会把错误 JSON 当作文件保存。
  */
-export default function ReportExportButtons({ scanId }: { scanId: string }) {
+export default function ReportExportButtons({
+  scanId,
+  kind = 'scan',
+}: {
+  scanId: string;
+  /** `scan` 对应源码扫描历史，`request` 对应请求包审计历史。 */
+  kind?: 'scan' | 'request';
+}) {
   const { message } = AntdApp.useApp();
   const [loading, setLoading] = useState<ReportFormat | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -43,7 +54,10 @@ export default function ReportExportButtons({ scanId }: { scanId: string }) {
     setLoading(format);
 
     try {
-      const blob = await downloadReport(scanId, format, { signal: controller.signal });
+      const blob =
+        kind === 'request'
+          ? await downloadRequestReport(scanId, format, { signal: controller.signal })
+          : await downloadReport(scanId, format, { signal: controller.signal });
       if (abortRef.current !== controller) {
         return;
       }
@@ -51,7 +65,8 @@ export default function ReportExportButtons({ scanId }: { scanId: string }) {
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `argus-report-${scanId}.${FORMAT_EXTENSIONS[format]}`;
+      const prefix = kind === 'request' ? 'argus-request-report-' : 'argus-report-';
+      anchor.download = `${prefix}${scanId}.${FORMAT_EXTENSIONS[format]}`;
       document.body.appendChild(anchor);
       anchor.click();
       document.body.removeChild(anchor);

@@ -327,3 +327,13 @@ def _source_summary(summary: ScanSummary) -> str:
         f"{_source_label(source)} {count}"
         for source, count in summary.source_counts.items()
     )
+
+
+#: 供请求包审计报告复用的渲染函数（共用转义、表格与发现渲染）。
+render_finding_markdown = _render_finding
+format_report_datetime = _format_datetime
+severity_label = _severity_label
+scan_status_label = _status_label
+analyzer_state_label = _state_label
+cell_text = _cell
+plain_text = _plain

@@ -301,3 +301,15 @@ rm -f data/argus_history.db*
 
 `backend/tests/conftest.py` 会把所有测试的历史路径指向临时目录并默认关闭历史，
 确保测试不会写入开发者本机的真实数据库。
+
+## 9. HTTP 请求包审计历史
+
+与扫描历史共用同一个 SQLite 文件，使用独立表 `request_audit_history`（schema_version=2）。
+
+- 保存：审计编号、时间、方法、路径、协议、HTTP 版本、状态、耗时、摘要、
+  发现、分析器状态、脱敏数量与类别、是否编辑、是否调用 LLM、模型输入范围；
+- **不保存**原始报文，也不保存完整脱敏报文；
+- 写入前对发现文字做凭据遮挡；读取与导出时再次过滤；
+- 历史关闭时 `history_status=disabled`，不写库；写入失败报 `failed`，不影响本次审计；
+- 接口位于 `/api/v1/audit/request/history`，支持列表、详情、删除与报告导出；
+- 旧版本（schema_version=1）数据库会在首次连接时自动创建新表并升级版本号。
