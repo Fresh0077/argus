@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import base64
+
 from app.analyzers.http_request.parser import parse_http_request
 from app.analyzers.http_request.redaction import (
     contains_token_like,
@@ -134,3 +136,14 @@ def test_token_like_detection() -> None:
     assert contains_token_like("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghijklmnop")
     assert contains_token_like("sk-abcdefghijklmnopqrstuvwxyz")
     assert not contains_token_like("hello world")
+
+
+def test_base64_wrapped_token_is_redacted() -> None:
+    """值本身不是令牌形态，但解码后是；此时仍应整体替换。"""
+    encoded = base64.b64encode(b"sk-abcdefghijklmnopqrstuvwxyz123456").decode()
+    raw = f"GET /search?q={encoded} HTTP/1.1\nHost: example.com\n\n"
+
+    _, result = redact(raw)
+
+    assert encoded not in result.text
+    assert f"q={REDACTED_PLACEHOLDER}" in result.text

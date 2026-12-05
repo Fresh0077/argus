@@ -28,6 +28,7 @@ from app.core.config import settings
 from app.schemas.enums import SEVERITY_RANK, AnalyzerState, RequestAnalyzerName
 from app.schemas.finding import Finding
 from app.schemas.http_request import (
+    REDACTED_PLACEHOLDER,
     ParsedRequestSummary,
     RedactionSummary,
     RequestAnalyzerStatus,
@@ -42,6 +43,10 @@ from app.schemas.scan import ScanStatus, ScanSummary
 #: 响应中最多列出的参数条数。完整数量由 ``parameter_count`` 给出，
 #: 避免超长查询串把响应体撑大。
 _MAX_SUMMARY_PARAMETERS = 200
+
+#: 参数解码视图的条数与单值长度上限，避免把提示词撑大。
+_MAX_DECODED_PARAMETERS = 40
+_MAX_DECODED_CHARS = 300
 
 
 class RequestAuditConfirmationError(ValueError):
@@ -98,6 +103,7 @@ def audit_http_request(payload: RequestAuditRequest) -> RequestAuditResponse:
                 scheme=request.scheme,
                 content_type=request.body_content_type,
                 body_kind=request.body_kind,
+                decoded_parameters=_build_decoded_parameters(request),
             )
         except Exception:
             llm = RequestLlmOutcome(state=AnalyzerState.FAILED, reason="模型审计未能完成，请检查模型配置后重试。", attempted=False)
@@ -176,6 +182,48 @@ def _build_status(
             findings_count=len(llm.findings),
         ),
     ]
+
+
+def _build_decoded_parameters(
+    request: RawHttpRequest,
+) -> list[dict[str, object]]:
+    """构造“参数解码视图”：只保留多层解码后与原值不同的参数。
+
+    值已经过脱敏；占位符本身没有分析价值，直接跳过。
+    视图随提示词一起发送，行号仍指向参数所在报文行。
+    """
+    items: list[dict[str, object]] = []
+    seen: set[tuple[str, str, str]] = set()
+
+    for parameter in request.parameters:
+        decoded = parameter.decoded_value
+        if not decoded or decoded == parameter.value:
+            continue
+        if REDACTED_PLACEHOLDER in decoded or REDACTED_PLACEHOLDER in parameter.raw_value:
+            continue
+        cleaned = "".join(
+            char
+            for char in decoded
+            if char >= " " and char != "" and not "" <= char <= ""
+        )[:_MAX_DECODED_CHARS]
+        if not cleaned:
+            continue
+        key = (parameter.location, parameter.name, cleaned)
+        if key in seen:
+            continue
+        seen.add(key)
+        items.append(
+            {
+                "location": parameter.location,
+                "name": _safe_label(parameter.name, limit=120),
+                "line": parameter.line,
+                "value": cleaned,
+            }
+        )
+        if len(items) >= _MAX_DECODED_PARAMETERS:
+            break
+
+    return items
 
 
 def _safe_label(value: str, *, limit: int = 200) -> str:

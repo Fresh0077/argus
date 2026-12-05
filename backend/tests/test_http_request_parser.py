@@ -185,3 +185,20 @@ def test_oversized_request_is_rejected() -> None:
 def test_lone_cr_is_rejected() -> None:
     with pytest.raises(RequestParseError, match="回车符"):
         parse("GET / HTTP/1.1\rHost: example.com\r\n\r\n")
+
+
+def test_parameter_keeps_layered_decoded_value() -> None:
+    """参数同时保留 URL 解码值与多层解码值，便于识别编码后的载荷。"""
+    request = parse("GET /search?q=%253Cscript%253E HTTP/1.1\nHost: example.com\n\n")
+
+    parameter = request.parameters[0]
+    assert parameter.value == "%3Cscript%3E"
+    assert parameter.decoded_value == "<script>"
+
+
+def test_plain_parameter_decodes_to_same_value() -> None:
+    request = parse("GET /search?q=hello HTTP/1.1\nHost: example.com\n\n")
+
+    parameter = request.parameters[0]
+    assert parameter.value == "hello"
+    assert parameter.decoded_value == "hello"

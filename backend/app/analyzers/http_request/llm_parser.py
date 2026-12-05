@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from pydantic import ValidationError
@@ -53,6 +54,7 @@ def parse_request_llm_output(
     redacted_request: str = "",
     included_lines: int | None = None,
     visible_text_lines: tuple[str, ...] | None = None,
+    decoded_parameters: Sequence[dict[str, object]] = (),
 ) -> RequestLlmParseResult:
     """解析模型输出并转换成 ``Finding``。
 
@@ -80,7 +82,7 @@ def parse_request_llm_output(
     claimed: set[tuple[str, int]] = set()
 
     for item in items[:MAX_REQUEST_LLM_FINDINGS]:
-        finding = _convert(item, lines, visible)
+        finding = _convert(item, lines, visible, decoded_parameters)
         if finding is None:
             dropped += 1
             continue
@@ -104,7 +106,10 @@ def parse_request_llm_output(
 
 
 def _convert(
-    item: object, lines: list[str], visible_lines: int
+    item: object,
+    lines: list[str],
+    visible_lines: int,
+    decoded_parameters: Sequence[dict[str, object]] = (),
 ) -> Finding | None:
     if not isinstance(item, dict):
         return None
@@ -115,10 +120,15 @@ def _convert(
         return None
 
     evidence = parsed.evidence.strip()
-    if not evidence or evidence not in "\n".join(lines[:visible_lines]):
+    decoded_items = _decoded_items(decoded_parameters)
+    if not evidence:
+        return None
+    if evidence not in "\n".join(lines[:visible_lines]) and not any(
+        evidence in value for _, value in decoded_items
+    ):
         return None
 
-    located = _locate(parsed, lines, visible_lines, evidence)
+    located = _locate(parsed, lines, visible_lines, evidence, decoded_items)
     if located is None:
         return None
     line_start, line_end = located
@@ -149,11 +159,27 @@ def _convert(
     )
 
 
+def _decoded_items(
+    decoded_parameters: Sequence[dict[str, object]],
+) -> list[tuple[int, str]]:
+    """取出 (行号, 解码值) 对，用于证据核对；结构不合法的条目直接跳过。"""
+    items: list[tuple[int, str]] = []
+    for item in decoded_parameters:
+        if not isinstance(item, dict):
+            continue
+        line = item.get("line")
+        value = item.get("value")
+        if isinstance(line, int) and not isinstance(line, bool) and isinstance(value, str):
+            items.append((line, value))
+    return items
+
+
 def _locate(
     parsed: RequestLlmFinding,
     lines: list[str],
     visible_lines: int,
     evidence: str,
+    decoded_items: Sequence[tuple[int, str]] = (),
 ) -> tuple[int, int] | None:
     """核对或推导行号。
 
@@ -169,6 +195,12 @@ def _locate(
             for index, line in enumerate(lines[:visible_lines], start=1)
             if evidence in line
         ]
+        if not matches:
+            # 证据只出现在解码视图里：仅当它能唯一对应一个参数行号时才采用。
+            decoded_lines = sorted({line for line, value in decoded_items if evidence in value})
+            if len(decoded_lines) != 1 or not 1 <= decoded_lines[0] <= visible_lines:
+                return None
+            return decoded_lines[0], decoded_lines[0]
         if len(matches) != 1:
             return None
         return matches[0], matches[0]
@@ -182,10 +214,13 @@ def _locate(
         return None
 
     window = "\n".join(lines[start - 1 : end])
-    if evidence not in window:
-        return None
+    if evidence in window:
+        return start, end
 
-    return start, end
+    # 报文正文里没有，但可能来自解码视图；此时行号必须与该参数一致。
+    if any(evidence in value and line == start for line, value in decoded_items):
+        return start, end
+    return None
 
 
 def _cap_severity(vulnerability_type: str, severity: Severity) -> Severity:
@@ -201,7 +236,13 @@ def _cap_severity(vulnerability_type: str, severity: Severity) -> Severity:
 
     if vulnerability_type == "missing_csrf_token":
         return Severity.LOW if severity != Severity.INFO else Severity.INFO
-    if vulnerability_type in {"content_type_mismatch", "suspicious_payload_pattern"}:
+    if vulnerability_type in {
+        "content_type_mismatch",
+        "suspicious_payload_pattern",
+        "sql_injection_payload",
+        "xss_payload",
+        "command_injection_payload",
+    }:
         return Severity.MEDIUM if severity in {Severity.HIGH, Severity.CRITICAL} else severity
     return severity
 

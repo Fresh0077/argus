@@ -367,7 +367,8 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 预览阶段只解析与脱敏，不产生候选发现；必须确认预览后，
 `findings` 才会包含 LLM 的判断。请求包审计使用的类别是受控词表：
 `sensitive_data_in_url`、`credentials_in_plaintext`、`missing_csrf_token`、
-`content_type_mismatch`、`suspicious_payload_pattern`。
+`content_type_mismatch`、`suspicious_payload_pattern`、`sql_injection_payload`、
+`xss_payload`、`command_injection_payload`。
 它们只描述从报文可观察的信号，不包含需要服务端代码才能确认的漏洞类别。
 
 错误：

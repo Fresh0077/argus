@@ -49,15 +49,19 @@ REQUEST_AUDIT_DISCLAIMER = (
 
 #: 请求包审计允许报告的类别。
 #:
-#: 刻意只收录「从一段请求报文里可观察或可作为信号」的类别：
-#: 不收录 SQL 注入、XSS 等需要服务端代码才能确认的漏洞类别，
-#: 避免把「请求里有攻击载荷」误说成「服务端存在漏洞」。
+#: 只收录「从一段请求报文里可观察或可作为信号」的类别。
+#: ``*_payload`` 三项描述的是**报文里的载荷形态**，不是已确认的服务端漏洞：
+#: 服务端是否真的存在 SQL 注入 / XSS / 命令注入，仍需要代码与响应才能判断。
+#: 无法归类的可疑内容用 ``suspicious_payload_pattern`` 兜底。
 RequestVulnerabilityType = Literal[
     "sensitive_data_in_url",
     "credentials_in_plaintext",
     "missing_csrf_token",
     "content_type_mismatch",
     "suspicious_payload_pattern",
+    "sql_injection_payload",
+    "xss_payload",
+    "command_injection_payload",
 ]
 
 #: 请求体形态。``none`` 表示没有 body，与「空字符串 body」区分开。

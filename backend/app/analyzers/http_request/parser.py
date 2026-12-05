@@ -25,6 +25,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import unquote, unquote_plus, urlsplit
 
+from app.analyzers.http_request.decoding import decode_layers
 from app.schemas.http_request import MAX_REQUEST_LINES
 
 #: 头部数量上限。正常浏览器请求远低于这个值，超过时更可能是误粘贴或恶意输入。
@@ -59,8 +60,10 @@ class RawHeader:
 class RawParameter:
     """一个参数。
 
-    ``name`` / ``value`` 是解码后的值，便于匹配敏感名称；
-    ``raw_name`` / ``raw_value`` 保留原始写法，脱敏时按原样重建。
+    ``name`` / ``value`` 是 URL 解码后的值，便于匹配敏感名称；
+    ``decoded_value`` 继续套用 HTML 实体、Unicode 转义与 Base64 解码，
+    用于识别被多层编码的载荷；``raw_name`` / ``raw_value`` 保留原始写法，
+    脱敏时按原样重建。
     """
 
     name: str
@@ -69,6 +72,7 @@ class RawParameter:
     raw_value: str
     location: ParameterLocation
     line: int
+    decoded_value: str = ""
 
 
 @dataclass(frozen=True)
@@ -349,6 +353,7 @@ def _parse_query_parameters(query: str) -> tuple[RawParameter, ...]:
                 raw_value=raw_value,
                 location="query",
                 line=1,
+                decoded_value=decode_layers(raw_value),
             )
         )
     return tuple(parameters)
@@ -376,6 +381,7 @@ def _parse_cookie_parameters(headers: tuple[RawHeader, ...]) -> tuple[RawParamet
                 raw_value=raw_value.strip(),
                 location="cookie",
                 line=_header_line(headers, "cookie") or 1,
+                decoded_value=decode_layers(raw_value.strip()),
             )
         )
     return tuple(parameters)
@@ -403,6 +409,7 @@ def _parse_urlencoded_body(body: str, body_start_line: int) -> tuple[RawParamete
                 raw_value=raw_value,
                 location="body",
                 line=pair_line,
+                decoded_value=decode_layers(raw_value),
             )
         )
 

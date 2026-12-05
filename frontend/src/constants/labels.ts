@@ -70,6 +70,9 @@ const VULNERABILITY_TYPE_LABELS: Record<string, string> = {
   missing_csrf_token: '未观察到 CSRF 令牌',
   content_type_mismatch: 'Content-Type 不一致',
   suspicious_payload_pattern: '疑似攻击载荷特征',
+  sql_injection_payload: '疑似 SQL 注入载荷',
+  xss_payload: '疑似 XSS 载荷',
+  command_injection_payload: '疑似命令注入载荷',
 };
 
 /** 未知漏洞类型保留后端原始取值，便于后续排查，不猜测含义。 */

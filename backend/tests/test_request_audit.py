@@ -625,3 +625,140 @@ def test_evidence_cannot_supply_an_orphan_end_line() -> None:
     item["line_start"] = None
     with pytest.raises(RequestLlmOutputError):
         parse_request_llm_output(json.dumps({"findings": [item]}), redacted_request=RAW_CLEAN)
+
+
+def test_detector_sends_decoded_parameters_and_accepts_their_evidence() -> None:
+    """多层解码后的值应出现在提示词里，且允许作为证据引用。"""
+    decoded = [
+        {
+            "location": "query",
+            "name": "q",
+            "line": 1,
+            "value": "<script>alert(1)</script>",
+        }
+    ]
+    payload = json.dumps(
+        {
+            "findings": [
+                {
+                    "title": "参数解码后包含脚本标签",
+                    "vulnerability_type": "suspicious_payload_pattern",
+                    "severity": "medium",
+                    "description": "参数值多层解码后出现脚本标签。",
+                    "evidence": "<script>alert(1)</script>",
+                    "line_start": 1,
+                    "line_end": 1,
+                    "recommendation": "对参数做输入校验与输出转义。",
+                    "confidence": 0.6,
+                    "cwe_id": "CWE-79",
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    completer = FakeCompleter(payload)
+
+    outcome = detect_request_llm_findings(
+        RAW_CLEAN,
+        method="GET",
+        http_version="HTTP/1.1",
+        scheme=None,
+        content_type=None,
+        body_kind="none",
+        decoded_parameters=decoded,
+        config=make_config(),
+        client=completer,
+    )
+
+    assert outcome.state == AnalyzerState.SUCCESS
+    assert outcome.findings[0].line_start == 1
+    assert outcome.findings[0].evidence == "<script>alert(1)</script>"
+    _, user = completer.calls[0]
+    assert "参数解码视图" in user
+    assert "<script>alert(1)</script>" in user
+
+
+def test_decoded_evidence_with_wrong_line_is_rejected() -> None:
+    """解码证据只能用参数所在行；行号不符时整条丢弃。"""
+    decoded = [{"location": "query", "name": "q", "line": 1, "value": "<script>x</script>"}]
+    payload = json.dumps(
+        {
+            "findings": [
+                {
+                    "title": "参数包含脚本标签",
+                    "vulnerability_type": "suspicious_payload_pattern",
+                    "severity": "medium",
+                    "description": "说明",
+                    "evidence": "<script>x</script>",
+                    "line_start": 2,
+                    "line_end": 2,
+                    "recommendation": "建议",
+                    "confidence": 0.5,
+                    "cwe_id": None,
+                }
+            ]
+        },
+        ensure_ascii=False,
+    )
+    completer = FakeCompleter(payload)
+
+    outcome = detect_request_llm_findings(
+        "GET / HTTP/1.1\nHost: example.com\n\n",
+        method="GET",
+        http_version="HTTP/1.1",
+        scheme=None,
+        content_type=None,
+        body_kind="none",
+        decoded_parameters=decoded,
+        config=make_config(),
+        client=completer,
+    )
+
+    assert outcome.state == AnalyzerState.FAILED
+
+
+def test_service_builds_decoded_view_from_encoded_parameter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """接口层应把多层解码后的参数传给检测器。"""
+    raw = "GET /search?q=%253Cscript%253E HTTP/1.1\nHost: example.com\n\n"
+    captured: dict[str, Any] = {}
+
+    def fake_detect(text: str, **meta: Any) -> RequestLlmOutcome:
+        captured.update(meta)
+        return RequestLlmOutcome(state=AnalyzerState.SUCCESS, findings=[], attempted=True)
+
+    monkeypatch.setattr(request_audit_service, "detect_request_llm_findings", fake_detect)
+    preview_body = preview(raw)
+
+    response = client.post(
+        AUDIT_URL,
+        json={
+            "raw_request": raw,
+            "confirm_send": True,
+            "preview_fingerprint": preview_body["preview_fingerprint"],
+        },
+    )
+
+    assert response.status_code == 200
+    decoded = captured["decoded_parameters"]
+    assert decoded and decoded[0]["value"] == "<script>"
+    assert decoded[0]["line"] == 1
+
+
+def test_payload_categories_are_accepted_and_capped_at_medium() -> None:
+    """载荷类别可以分类到具体类型，但等级上限仍是 medium。"""
+    for category in ("sql_injection_payload", "xss_payload", "command_injection_payload"):
+        raw = model_output()
+        payload = json.loads(raw)
+        payload["findings"][0]["vulnerability_type"] = category
+        payload["findings"][0]["severity"] = "high"
+
+        result = parse_request_llm_output(
+            json.dumps(payload, ensure_ascii=False),
+            redacted_request=RAW_CLEAN,
+            included_lines=3,
+        )
+
+        assert result.findings[0].vulnerability_type == category
+        assert result.findings[0].severity == Severity.MEDIUM

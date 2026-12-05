@@ -42,6 +42,25 @@
 
 解析只把报文变成结构化数据，**不判断安全性**。
 
+### 参数多层解码
+
+参数值在保留原文的同时，会继续做**有界、无执行**的解码：
+
+| 层 | 示例 |
+|---|---|
+| URL 百分号 | `%3Cscript%3E` → `<script>` |
+| HTML 实体 | `&#x3c;script&#x3e;` → `<script>` |
+| Unicode 转义 | `<script>` → `<script>` |
+| Base64 | `PHNjcmlwdD4=` → `<script>` |
+
+- 最多 3 轮，覆盖“URL → HTML → Base64”这类常见嵌套；
+- Base64 只在整段符合字符集、能按 UTF-8 解码、且结果以可打印字符为主时才采用；
+- 单个参数超过 8,192 字符、或解码结果超过 16,384 字符时停止，不解析异常输入；
+- 解码结果只用于识别编码后的载荷与敏感值，**不代表服务端会这样解码**。
+
+多层解码后的参数会作为“参数解码视图”随提示词发送（最多 40 条、单值 300 字符），
+敏感参数在脱敏阶段已替换为占位符，不会进入该视图。
+
 ## 3. 脱敏
 
 默认替换以下内容，只保留名称与结构，便于模型继续判断：
@@ -103,18 +122,24 @@ POST /audit/request {raw_request, redacted_request: <编辑后的文本>,
 
 - 只接收脱敏后的报文，不接收原始报文、历史记录或响应。
 - 系统提示词声明报文是不可信数据，报文放在带随机后缀的 `<request-…>` 标签中。
-- 允许类别：`sensitive_data_in_url`、`credentials_in_plaintext`、`missing_csrf_token`、
-  `content_type_mismatch`、`suspicious_payload_pattern`。
+- 允许类别：
+  - 报文卫生类：`sensitive_data_in_url`、`credentials_in_plaintext`、
+    `missing_csrf_token`、`content_type_mismatch`；
+  - 载荷形态类：`sql_injection_payload`、`xss_payload`、`command_injection_payload`，
+    以及无法归类时使用的 `suspicious_payload_pattern`。
+  - `*_payload` 只表示**报文里出现了该形态的载荷**，不表示服务端存在该漏洞。
 - 输出校验：
   - `RequestLlmFinding` 使用 `extra="forbid"`，字段缺失或多出未约定键即丢弃该条；
-  - `evidence` 必须是实际发送的脱敏文本的逐字子串；
-  - 行号必须落在实际发送的行范围内；证据必须能在该行范围内找到；
+  - `evidence` 必须是实际发送的脱敏文本的逐字子串，或出现在“参数解码视图”某条 `value` 中；
+  - 行号必须落在实际发送的行范围内；证据必须能在该行范围内找到，
+    引用解码视图时行号必须等于该参数所在行；
   - 模型没给行号时，只有证据能唯一匹配一行才推导，否则丢弃；
   - 模型声称有发现但全部不合格 → 整次 LLM 审计报 `failed`，不会显示成“没发现问题”；
   - 等级按类别收紧：`critical` → `high`，CSRF 信号最高 `low`，
-    Content-Type / 攻击载荷特征最高 `medium`。
+    Content-Type、载荷形态类与 `suspicious_payload_pattern` 最高 `medium`。
 - 置信度仍是模型自评，不是漏洞概率。
 - 请求报文里的文本可能尝试提示词注入；上述证据与行号校验用于限制编造结果。
+- 参数解码视图同样声明为不可信数据，模型不得把它当成指令。
 
 ## 7. 状态与结果
 

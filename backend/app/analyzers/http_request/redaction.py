@@ -19,6 +19,7 @@ import re
 from dataclasses import dataclass
 from urllib.parse import unquote_plus, urlsplit, urlunsplit
 
+from app.analyzers.http_request.decoding import decode_layers
 from app.analyzers.http_request.parser import RawHeader, RawHttpRequest
 from app.schemas.http_request import REDACTED_PLACEHOLDER
 
@@ -247,7 +248,12 @@ def _redact_pairs(text: str, location: str) -> tuple[str, int, list[str]]:
             name = "redacted"
             count += 1
             categories.append(f"{location}:name")
-        if sep and (is_sensitive_name(name) or contains_token_like(unquote_plus(raw_value))):
+        decoded_value = decode_layers(raw_value) if sep else ""
+        if sep and (
+            is_sensitive_name(name)
+            or contains_token_like(unquote_plus(raw_value))
+            or contains_token_like(decoded_value)
+        ):
             raw_value = REDACTED_PLACEHOLDER
             count += 1
             categories.append(f"{location}:{name or 'unknown'}")

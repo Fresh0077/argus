@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Protocol
 
@@ -56,6 +57,7 @@ def detect_request_llm_findings(
     scheme: str | None,
     content_type: str | None,
     body_kind: str,
+    decoded_parameters: Sequence[dict[str, object]] = (),
     client: Completer | None = None,
     config: Settings | None = None,
     timeout_seconds: float | None = None,
@@ -111,6 +113,7 @@ def detect_request_llm_findings(
                 scheme=scheme,
                 content_type=content_type,
                 body_kind=body_kind,
+                decoded_parameters=decoded_parameters,
                 max_input_chars=cfg.llm_max_input_chars,
             )
         except ValueError as exc:
@@ -124,6 +127,7 @@ def detect_request_llm_findings(
         parsed = parse_request_llm_output(
             raw,
             visible_text_lines=prompt.window.lines,
+            decoded_parameters=decoded_parameters,
         )
         return RequestLlmOutcome(
             state=AnalyzerState.SUCCESS, findings=parsed.findings, coverage=coverage, attempted=True
