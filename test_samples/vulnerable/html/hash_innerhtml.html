@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+  <body>
+    <section id="content"></section>
+    <script>
+      const raw = decodeURIComponent(window.location.hash.slice(1));
+      document.getElementById('content').innerHTML = raw;
+    </script>
+  </body>
+</html>

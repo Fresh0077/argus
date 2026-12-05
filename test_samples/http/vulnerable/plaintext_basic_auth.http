@@ -1,0 +1,4 @@
+GET http://files.example.com/report HTTP/1.1
+Host: files.example.com
+Authorization: Basic ZGVtbzpkZW1vLXBhc3M=
+

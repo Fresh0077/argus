@@ -1,0 +1,3 @@
+GET /export?api_key=demo-key-456&format=csv HTTP/1.1
+Host: example.com
+

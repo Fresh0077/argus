@@ -114,14 +114,17 @@ Git Bash 下把 `python` 换成 `.venv/Scripts/python.exe` 即可。
 - 评估只运行 LLM；结果不可复现，且需要真实 API key。
   更完整的限制见 `docs/evaluation.md`，未为了让指标好看而修改样例。
 
+当前代码样例共 109 个：风险 50、安全 50、普通 9；分为 dev 79、test 30，
+其中 16 对为 safe/unsafe 成对样例。test 集未参与提示词调整。
+
 ## HTTP 请求包审计样例
 
 `http/` 下另有一套请求报文样例，结构与代码样例分开：
 
-- `http/vulnerable/`：10 个，覆盖 URL 敏感信息、明文凭证、CSRF 信号、Content-Type 不一致，
+- `http/vulnerable/`：32 个，覆盖 URL 敏感信息、明文凭证、CSRF 信号、Content-Type 不一致，
   以及 SQL 注入 / XSS / 命令执行载荷（含双重编码与 Base64 包裹）。
-- `http/secure/`：3 个，带 CSRF 令牌、Content-Type 一致、HTTPS 绝对地址。
-- `http/benign/`：3 个，普通查询与 URL 编码的普通文本。
+- `http/secure/`：6 个，带 CSRF 令牌、Content-Type 一致、HTTPS 绝对地址。
+- `http/benign/`：9 个，普通查询、OPTIONS、HEAD、multipart、HTTPS JSON 等。
 - `http/manifest.json`：类别、预期行号、说明与预期行为；行号容忍度为 2。
 
 样例中的凭证均为明显的假值（`demo-*`），不含真实密钥或个人信息。

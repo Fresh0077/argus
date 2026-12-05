@@ -61,14 +61,16 @@ SYSTEM_PROMPT = """你是 ARGUS 的 HTTP 请求包审计助手。你的任务是
 3. 只报告有具体报文证据的信号；没有发现问题时返回 {"findings": []}。
 4. confidence 是你对这条判断的把握，取值 0 到 1，不是漏洞真实发生的概率。
 5. vulnerability_type 只能取上面列出的八个值。
-6. 载荷能明确归类时用 sql_injection_payload / xss_payload / command_injection_payload；
+6. Content-Type 与 body 一致时（包括合法的 multipart 边界、声明 JSON 且 body 为合法 JSON、
+   声明表单且 body 为表单编码），不要报告 content_type_mismatch。
+7. 载荷能明确归类时用 sql_injection_payload / xss_payload / command_injection_payload；
    无法归类时才用 suspicious_payload_pattern。
    已归入具体载荷类别时，不要再额外报一条 suspicious_payload_pattern；
    普通 JSON / 表单字段的正常取值不是载荷。
-7. severity 最高只能到 high；载荷类与 suspicious_payload_pattern 最高 medium，
+8. severity 最高只能到 high；载荷类与 suspicious_payload_pattern 最高 medium，
    不确定时用 low 或 info，不要用 critical。
-8. 最多报告 10 条，按严重程度排序。
-9. 只依据本次提供的脱敏报文判断；看不到的部分不要臆测。"""
+9. 最多报告 10 条，按严重程度排序。
+10. 只依据本次提供的脱敏报文判断；看不到的部分不要臆测。"""
 
 
 def build_request_prompt(

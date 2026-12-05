@@ -56,6 +56,8 @@ class HttpSampleSpec(BaseModel):
     description: Annotated[str, StringConstraints(min_length=1, max_length=300)]
     risk_reason: Annotated[str, StringConstraints(min_length=1, max_length=300)]
     expected_behavior: Annotated[str, StringConstraints(min_length=1, max_length=300)]
+    split: Literal["dev", "test"] = "dev"
+    pair_id: str | None = None
 
     @model_validator(mode="after")
     def _check_consistency(self) -> "HttpSampleSpec":

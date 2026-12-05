@@ -58,12 +58,12 @@ def test_manifest_and_samples_are_complete() -> None:
     assert manifest.schema_version == 1
     assert manifest.line_tolerance == 2
     assert set(manifest.evaluated_types) == set(HTTP_EVALUATED_TYPES)
-    assert len(samples) == 16
+    assert len(samples) >= 30
 
     kinds = {kind: 0 for kind in ("vulnerable", "secure", "benign")}
     for sample in samples:
         kinds[sample.spec.kind] += 1
-    assert kinds == {"vulnerable": 10, "secure": 3, "benign": 3}
+    assert kinds["vulnerable"] >= 20 and kinds["secure"] >= 3 and kinds["benign"] >= 3
 
 
 def test_samples_do_not_contain_credential_material() -> None:
@@ -205,3 +205,12 @@ def test_aggregate_by_type_covers_all_categories() -> None:
     assert set(by_type) == set(HTTP_EVALUATED_TYPES)
     assert by_type["xss_payload"].true_positives == 1
     assert aggregate([outcome]).f1 == 1.0
+
+def test_http_dataset_has_dev_and_test_split() -> None:
+    manifest = load_http_manifest(SAMPLES_DIR / "manifest.json")
+    samples = load_http_samples(SAMPLES_DIR, manifest)
+
+    dev = [sample for sample in samples if sample.spec.split == "dev"]
+    test = [sample for sample in samples if sample.spec.split == "test"]
+    assert len(dev) >= 10
+    assert len(test) >= 10

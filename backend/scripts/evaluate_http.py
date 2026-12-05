@@ -86,6 +86,12 @@ def main(argv: list[str] | None = None) -> int:
         help="显式授权调用模型；脱敏后的样例报文会发送到所配置的服务商",
     )
     parser.add_argument(
+        "--split",
+        choices=("all", "dev", "test"),
+        default="all",
+        help="只评估指定划分；test 集应在提示词冻结后运行",
+    )
+    parser.add_argument(
         "--json",
         type=Path,
         default=None,
@@ -101,12 +107,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"样例集校验失败：{exc}", file=sys.stderr)
         return 2
 
+    if args.split != "all":
+        samples = tuple(
+            sample for sample in samples if sample.spec.split == args.split
+        )
+        if not samples:
+            print(f"划分 {args.split} 中没有样例。", file=sys.stderr)
+            return 2
+
     kinds = {
         kind: sum(1 for sample in samples if sample.spec.kind == kind)
         for kind in ("vulnerable", "secure", "benign")
     }
     print("ARGUS HTTP 请求包审计评估")
     print(f"  样例目录：{samples_dir.resolve()}")
+    print(f"  数据划分：{args.split}")
     print(
         f"  样例数量：{len(samples)}"
         f"（风险 {kinds['vulnerable']} / 安全 {kinds['secure']} / 普通 {kinds['benign']}）"

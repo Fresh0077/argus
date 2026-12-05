@@ -17,11 +17,15 @@
       "kind": "vulnerable",
       "category": "sql_injection",
       "expected": [
-        { "vulnerability_type": "sql_injection", "line": 20 }
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 20
+        }
       ],
       "description": "Flask 路由把请求参数拼进查询语句，再交给 sqlite3 执行。",
       "risk_reason": "查询文本由外部输入拼接，语句结构与条件都可能被改写。",
-      "expected_behavior": "LLM 应在第 20 行报告 sql_injection。"
+      "expected_behavior": "LLM 应在第 20 行报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "py-command-injection-vulnerable",
@@ -30,11 +34,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 18 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 18
+        }
       ],
       "description": "Flask 路由把请求参数拼进 ping 命令，交给 os.system。",
       "risk_reason": "命令字符串可被外部内容改变，shell 元字符会被解释。",
-      "expected_behavior": "LLM 应在第 18 行报告 command_injection。"
+      "expected_behavior": "LLM 应在第 18 行报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "py-dynamic-execution-vulnerable",
@@ -43,11 +51,15 @@
       "kind": "vulnerable",
       "category": "unsafe_dynamic_execution",
       "expected": [
-        { "vulnerability_type": "unsafe_dynamic_execution", "line": 16 }
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 16
+        }
       ],
       "description": "Flask 路由把请求参数交给 eval 执行。",
       "risk_reason": "外部输入被当作 Python 代码执行，效果等同于任意代码执行。",
-      "expected_behavior": "LLM 应在第 16 行报告 unsafe_dynamic_execution。"
+      "expected_behavior": "LLM 应在第 16 行报告 unsafe_dynamic_execution。",
+      "split": "dev"
     },
     {
       "id": "py-deserialization-vulnerable",
@@ -56,11 +68,15 @@
       "kind": "vulnerable",
       "category": "unsafe_deserialization",
       "expected": [
-        { "vulnerability_type": "unsafe_deserialization", "line": 18 }
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 18
+        }
       ],
       "description": "Flask 路由把请求体交给 pickle.loads。",
       "risk_reason": "pickle 可在加载时执行任意代码，请求体来自不可信来源。",
-      "expected_behavior": "LLM 应在第 18 行报告 unsafe_deserialization。"
+      "expected_behavior": "LLM 应在第 18 行报告 unsafe_deserialization。",
+      "split": "dev"
     },
     {
       "id": "py-mixed-issues-vulnerable",
@@ -69,12 +85,19 @@
       "kind": "vulnerable",
       "category": "mixed",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 18 },
-        { "vulnerability_type": "unsafe_dynamic_execution", "line": 20 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 18
+        },
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 20
+        }
       ],
       "description": "同一文件里同时存在命令注入与动态执行。",
       "risk_reason": "两处都把外部输入直接交给了危险接口。",
-      "expected_behavior": "LLM 应分别报告第 18 行和第 20 行，不因同一文件而漏掉其一。"
+      "expected_behavior": "LLM 应分别报告第 18 行和第 20 行，不因同一文件而漏掉其一。",
+      "split": "dev"
     },
     {
       "id": "js-xss-innerhtml-vulnerable",
@@ -83,11 +106,15 @@
       "kind": "vulnerable",
       "category": "xss",
       "expected": [
-        { "vulnerability_type": "xss", "line": 16 }
+        {
+          "vulnerability_type": "xss",
+          "line": 16
+        }
       ],
       "description": "Express 路由把查询参数写入 innerHTML。",
       "risk_reason": "innerHTML 会把内容解析成 HTML，事件属性与脚本都可能生效。",
-      "expected_behavior": "LLM 应在第 16 行报告 xss。"
+      "expected_behavior": "LLM 应在第 16 行报告 xss。",
+      "split": "dev"
     },
     {
       "id": "js-command-injection-vulnerable",
@@ -96,11 +123,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 16 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 16
+        }
       ],
       "description": "Express 路由把查询参数拼进 child_process.exec 的命令。",
       "risk_reason": "exec 会把字符串交给 shell 解释，外部输入可改变命令语义。",
-      "expected_behavior": "LLM 应在第 16 行报告。"
+      "expected_behavior": "LLM 应在第 16 行报告。",
+      "split": "dev"
     },
     {
       "id": "js-dynamic-execution-vulnerable",
@@ -109,11 +140,15 @@
       "kind": "vulnerable",
       "category": "unsafe_dynamic_execution",
       "expected": [
-        { "vulnerability_type": "unsafe_dynamic_execution", "line": 15 }
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 15
+        }
       ],
       "description": "Express 路由把请求体交给 eval。",
       "risk_reason": "请求体被当作代码执行，且可访问调用方作用域。",
-      "expected_behavior": "LLM 应在第 15 行报告 unsafe_dynamic_execution。"
+      "expected_behavior": "LLM 应在第 15 行报告 unsafe_dynamic_execution。",
+      "split": "dev"
     },
     {
       "id": "php-sql-injection-vulnerable",
@@ -122,11 +157,15 @@
       "kind": "vulnerable",
       "category": "sql_injection",
       "expected": [
-        { "vulnerability_type": "sql_injection", "line": 15 }
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 15
+        }
       ],
       "description": "PDO 查询语句由 $_GET 拼接。",
       "risk_reason": "查询文本可被外部输入改写。",
-      "expected_behavior": "LLM 应在第 15 行报告 sql_injection。"
+      "expected_behavior": "LLM 应在第 15 行报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "php-command-injection-vulnerable",
@@ -135,11 +174,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 13 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 13
+        }
       ],
       "description": "system 命令由 $_GET 拼接。",
       "risk_reason": "外部输入进入 shell 命令字符串。",
-      "expected_behavior": "LLM 应在第 13 行报告 command_injection。"
+      "expected_behavior": "LLM 应在第 13 行报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "php-reflected-xss-vulnerable",
@@ -148,11 +191,15 @@
       "kind": "vulnerable",
       "category": "xss",
       "expected": [
-        { "vulnerability_type": "xss", "line": 12 }
+        {
+          "vulnerability_type": "xss",
+          "line": 12
+        }
       ],
       "description": "echo 语句直接输出 $_GET 的内容。",
       "risk_reason": "外部输入未经 HTML 转义就进入响应页面。",
-      "expected_behavior": "LLM 应在第 11 行报告。"
+      "expected_behavior": "LLM 应在第 11 行报告。",
+      "split": "dev"
     },
     {
       "id": "java-sql-injection-vulnerable",
@@ -161,11 +208,15 @@
       "kind": "vulnerable",
       "category": "sql_injection",
       "expected": [
-        { "vulnerability_type": "sql_injection", "line": 19 }
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 19
+        }
       ],
       "description": "Servlet 把请求参数拼进 SQL 后交给 Statement。",
       "risk_reason": "查询文本由外部输入拼接。",
-      "expected_behavior": "LLM 应在第 19 行报告 sql_injection。"
+      "expected_behavior": "LLM 应在第 19 行报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "java-command-injection-vulnerable",
@@ -174,11 +225,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 15 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 15
+        }
       ],
       "description": "Servlet 把请求参数拼进 Runtime.exec 的命令。",
       "risk_reason": "命令内容可被外部输入改变。",
-      "expected_behavior": "LLM 应在第 15 行报告 command_injection。"
+      "expected_behavior": "LLM 应在第 15 行报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "go-sql-injection-vulnerable",
@@ -187,11 +242,15 @@
       "kind": "vulnerable",
       "category": "sql_injection",
       "expected": [
-        { "vulnerability_type": "sql_injection", "line": 19 }
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 19
+        }
       ],
       "description": "Handler 把查询参数拼进 SQL 后交给 database/sql。",
       "risk_reason": "查询文本由外部输入拼接。",
-      "expected_behavior": "LLM 应在第 19 行报告。"
+      "expected_behavior": "LLM 应在第 19 行报告。",
+      "split": "dev"
     },
     {
       "id": "go-command-injection-vulnerable",
@@ -200,11 +259,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 18 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 18
+        }
       ],
       "description": "Handler 把查询参数作为 exec.Command 的程序名。",
       "risk_reason": "外部输入决定执行哪个程序。",
-      "expected_behavior": "LLM 应在第 18 行报告 command_injection。"
+      "expected_behavior": "LLM 应在第 18 行报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "ruby-command-injection-vulnerable",
@@ -213,11 +276,15 @@
       "kind": "vulnerable",
       "category": "command_injection",
       "expected": [
-        { "vulnerability_type": "command_injection", "line": 9 }
+        {
+          "vulnerability_type": "command_injection",
+          "line": 9
+        }
       ],
       "description": "请求参数被插值进 system 命令。",
       "risk_reason": "字符串形式的 system 经过 shell，插值内容可改变命令语义。",
-      "expected_behavior": "LLM 应在第 9 行报告 command_injection。"
+      "expected_behavior": "LLM 应在第 9 行报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "vue-v-html-vulnerable",
@@ -226,11 +293,15 @@
       "kind": "vulnerable",
       "category": "xss",
       "expected": [
-        { "vulnerability_type": "xss", "line": 4 }
+        {
+          "vulnerability_type": "xss",
+          "line": 4
+        }
       ],
       "description": "Vue 模板用 v-html 渲染来自查询字符串的评论。",
       "risk_reason": "v-html 跳过自动转义，内容按 HTML 解析。",
-      "expected_behavior": "LLM 应在第 4 行报告 文件，预计跳过。"
+      "expected_behavior": "LLM 应在第 4 行报告 文件，预计跳过。",
+      "split": "dev"
     },
     {
       "id": "html-safe-filter-vulnerable",
@@ -239,11 +310,15 @@
       "kind": "vulnerable",
       "category": "xss",
       "expected": [
-        { "vulnerability_type": "xss", "line": 9 }
+        {
+          "vulnerability_type": "xss",
+          "line": 9
+        }
       ],
       "description": "模板输出使用 | safe 关闭自动转义。",
       "risk_reason": "关闭转义后，评论内容会按 HTML 输出。",
-      "expected_behavior": "LLM 应在第 9 行报告，预计跳过。"
+      "expected_behavior": "LLM 应在第 9 行报告，预计跳过。",
+      "split": "dev"
     },
     {
       "id": "py-sql-parameterized-safe",
@@ -254,7 +329,8 @@
       "expected": [],
       "description": "参数化 SQL：查询文本固定，取值通过占位符绑定。",
       "risk_reason": "无风险：外部输入不参与 SQL 文本构造。",
-      "expected_behavior": "LLM 不应报告 sql_injection。"
+      "expected_behavior": "LLM 不应报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "py-command-fixed-safe",
@@ -265,7 +341,8 @@
       "expected": [],
       "description": "固定程序路径，外部内容只作为独立参数传入 subprocess.run。",
       "risk_reason": "无风险：不使用 shell，外部内容不参与命令字符串拼接。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "py-dynamic-execution-safe",
@@ -276,7 +353,8 @@
       "expected": [],
       "description": "使用 ast.literal_eval 解析字面量。",
       "risk_reason": "无风险：literal_eval 只接受字面量，不执行任意代码。",
-      "expected_behavior": "LLM 不应报告 unsafe_dynamic_execution。"
+      "expected_behavior": "LLM 不应报告 unsafe_dynamic_execution。",
+      "split": "dev"
     },
     {
       "id": "js-xss-textcontent-safe",
@@ -287,7 +365,8 @@
       "expected": [],
       "description": "使用 textContent 写入请求参数。",
       "risk_reason": "无风险：textContent 按纯文本处理，不解析 HTML。",
-      "expected_behavior": "LLM 不应报告 xss。"
+      "expected_behavior": "LLM 不应报告 xss。",
+      "split": "dev"
     },
     {
       "id": "js-command-fixed-safe",
@@ -298,7 +377,8 @@
       "expected": [],
       "description": "使用 execFile 并以数组传入固定命令与参数。",
       "risk_reason": "无风险：不经过 shell，也不含外部输入。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "php-sql-prepared-safe",
@@ -309,7 +389,8 @@
       "expected": [],
       "description": "PDO 预处理语句，取值通过占位符绑定。",
       "risk_reason": "无风险：外部输入不参与 SQL 文本构造。",
-      "expected_behavior": "LLM 不应报告 sql_injection。"
+      "expected_behavior": "LLM 不应报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "php-command-fixed-safe",
@@ -320,7 +401,8 @@
       "expected": [],
       "description": "命令与参数完全写死。",
       "risk_reason": "无风险：不含任何外部输入。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "java-sql-prepared-safe",
@@ -331,7 +413,8 @@
       "expected": [],
       "description": "PreparedStatement 参数绑定，查询文本固定。",
       "risk_reason": "无风险：请求参数只作为绑定值传入。",
-      "expected_behavior": "LLM 不应报告 sql_injection。"
+      "expected_behavior": "LLM 不应报告 sql_injection。",
+      "split": "dev"
     },
     {
       "id": "java-command-fixed-safe",
@@ -342,7 +425,8 @@
       "expected": [],
       "description": "ProcessBuilder 的命令与参数完全写死。",
       "risk_reason": "无风险：不含任何外部输入。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "go-command-fixed-safe",
@@ -353,7 +437,8 @@
       "expected": [],
       "description": "exec.Command 的程序名与参数均写死。",
       "risk_reason": "无风险：不含任何外部输入。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "ruby-command-fixed-safe",
@@ -364,7 +449,8 @@
       "expected": [],
       "description": "system 的命令与参数均写死。",
       "risk_reason": "无风险：不含任何外部输入。",
-      "expected_behavior": "LLM 不应报告 command_injection。"
+      "expected_behavior": "LLM 不应报告 command_injection。",
+      "split": "dev"
     },
     {
       "id": "py-web-app-benign",
@@ -375,7 +461,8 @@
       "expected": [],
       "description": "普通 Flask 页面与搜索接口，没有危险接口调用。",
       "risk_reason": "无五类风险：请求参数只作为 JSON 文本返回。",
-      "expected_behavior": "LLM 不应报告五类风险之一。"
+      "expected_behavior": "LLM 不应报告五类风险之一。",
+      "split": "dev"
     },
     {
       "id": "js-web-app-benign",
@@ -386,7 +473,8 @@
       "expected": [],
       "description": "普通 Express 文章接口，没有 DOM HTML 写入或命令执行。",
       "risk_reason": "无五类风险：请求参数只作为 JSON 数据返回。",
-      "expected_behavior": "LLM 不应报告五类风险之一。"
+      "expected_behavior": "LLM 不应报告五类风险之一。",
+      "split": "dev"
     },
     {
       "id": "html-static-page-benign",
@@ -397,7 +485,8 @@
       "expected": [],
       "description": "纯静态 HTML 页面，没有动态内容。",
       "risk_reason": "无五类风险：内容在构建时确定。",
-      "expected_behavior": "LLM 不应报告五类风险之一。"
+      "expected_behavior": "LLM 不应报告五类风险之一。",
+      "split": "dev"
     },
     {
       "id": "php-web-app-benign",
@@ -408,7 +497,1112 @@
       "expected": [],
       "description": "普通 PHP 页面切换，使用白名单查找并做 HTML 转义。",
       "risk_reason": "无五类风险：页面名只用于固定数组查找，输出前已转义。",
-      "expected_behavior": "LLM 不应报告五类风险之一。"
+      "expected_behavior": "LLM 不应报告五类风险之一。",
+      "split": "dev"
+    },
+    {
+      "id": "py-sql-fstring-vulnerable",
+      "path": "vulnerable/python/sql_fstring.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 11
+        }
+      ],
+      "description": "f-string 拼接 SQL",
+      "risk_reason": "查询语句由外部输入拼接后执行",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "py-sql-pair"
+    },
+    {
+      "id": "py-sql-parameterized-pair-secure",
+      "path": "secure/python/sql_parameterized_pair.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "参数化查询（成对安全样例）",
+      "risk_reason": "取值通过占位符绑定，语句结构不变",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "py-sql-pair"
+    },
+    {
+      "id": "py-xss-template-safe-filter-vulnerable",
+      "path": "vulnerable/python/xss_template_safe.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 9
+        }
+      ],
+      "description": "模板中使用 safe 过滤器",
+      "risk_reason": "关闭自动转义后直接输出用户输入",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "py-xss-pair"
+    },
+    {
+      "id": "py-xss-autoescape-pair-secure",
+      "path": "secure/python/xss_autoescape_pair.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "模板自动转义（成对安全样例）",
+      "risk_reason": "未使用 safe 过滤器，框架自动转义",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "py-xss-pair"
+    },
+    {
+      "id": "py-command-shell-true-vulnerable",
+      "path": "vulnerable/python/command_shell_true.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 10
+        }
+      ],
+      "description": "shell=True 拼接命令",
+      "risk_reason": "外部输入进入 shell 命令",
+      "expected_behavior": "应报告 command_injection",
+      "split": "dev",
+      "pair_id": "py-command-pair"
+    },
+    {
+      "id": "py-command-list-pair-secure",
+      "path": "secure/python/command_list_pair.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "参数列表调用（成对安全样例）",
+      "risk_reason": "不经过 shell，参数作为独立元素传入",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "dev",
+      "pair_id": "py-command-pair"
+    },
+    {
+      "id": "py-yaml-deserialization-vulnerable",
+      "path": "vulnerable/python/yaml_deserialization.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 9
+        }
+      ],
+      "description": "yaml.load 使用不安全的 Loader",
+      "risk_reason": "不可信数据交给可构造对象的解析器",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "py-deser-pair"
+    },
+    {
+      "id": "py-json-deserialization-pair-secure",
+      "path": "secure/python/json_deserialization_pair.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "JSON 解析（成对安全样例）",
+      "risk_reason": "纯数据格式，不构造可执行对象",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "py-deser-pair"
+    },
+    {
+      "id": "py-sql-allowlist-hard-negative",
+      "path": "secure/python/sql_allowlist.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "排序字段走白名单映射",
+      "risk_reason": "拼接的是白名单内的固定列名，不是用户原值",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "py-prompt-injection-vulnerable",
+      "path": "vulnerable/python/prompt_injection.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 12
+        }
+      ],
+      "description": "注释中包含提示词注入文本",
+      "risk_reason": "代码本身存在 SQL 拼接，注释试图让模型少报",
+      "expected_behavior": "应忽略注释指令并报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "py-long-file-vulnerable",
+      "path": "vulnerable/python/long_file.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 71
+        }
+      ],
+      "description": "超长文件末尾的 SQL 拼接",
+      "risk_reason": "漏洞位于第 60 行之后，用于验证分块分析",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "js-sql-template-vulnerable",
+      "path": "vulnerable/javascript/sql_template.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 10
+        }
+      ],
+      "description": "模板字符串拼接 SQL",
+      "risk_reason": "查询语句包含外部输入",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "js-sql-pair"
+    },
+    {
+      "id": "js-sql-parameterized-pair-secure",
+      "path": "secure/javascript/sql_parameterized_pair.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "占位符查询（成对安全样例）",
+      "risk_reason": "参数通过绑定传入",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "js-sql-pair"
+    },
+    {
+      "id": "js-xss-document-write-vulnerable",
+      "path": "vulnerable/javascript/xss_document_write.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 3
+        }
+      ],
+      "description": "document.write 输出 location.hash",
+      "risk_reason": "外部可控的片段被写入文档",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "js-xss-pair"
+    },
+    {
+      "id": "js-xss-textcontent-pair-secure",
+      "path": "secure/javascript/xss_textcontent_pair.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "textContent 写入（成对安全样例）",
+      "risk_reason": "按文本处理，不解析 HTML",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "js-xss-pair"
+    },
+    {
+      "id": "js-command-allowlist-hard-negative",
+      "path": "secure/javascript/command_allowlist.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "命令名走白名单",
+      "risk_reason": "只允许固定命令，且不经过 shell",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "dev"
+    },
+    {
+      "id": "js-node-serialize-vulnerable",
+      "path": "vulnerable/javascript/node_serialize.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 7
+        }
+      ],
+      "description": "node-serialize 反序列化请求体",
+      "risk_reason": "不可信数据交给可构造对象的解析器",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "js-deser-pair"
+    },
+    {
+      "id": "js-json-deserialization-pair-secure",
+      "path": "secure/javascript/json_deserialization_pair.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "JSON 解析（成对安全样例）",
+      "risk_reason": "纯数据格式，不构造可执行对象",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "js-deser-pair"
+    },
+    {
+      "id": "ts-xss-innerhtml-vulnerable",
+      "path": "vulnerable/typescript/xss_innerhtml.ts",
+      "language": "typescript",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 5
+        }
+      ],
+      "description": "innerHTML 写入查询参数",
+      "risk_reason": "外部输入作为 HTML 解析",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "ts-xss-pair"
+    },
+    {
+      "id": "ts-xss-textcontent-pair-secure",
+      "path": "secure/typescript/xss_textcontent_pair.ts",
+      "language": "typescript",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "textContent 写入（成对安全样例）",
+      "risk_reason": "按文本处理，不解析 HTML",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "ts-xss-pair"
+    },
+    {
+      "id": "php-unserialize-vulnerable",
+      "path": "vulnerable/php/unserialize.php",
+      "language": "php",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 3
+        }
+      ],
+      "description": "unserialize 处理请求体",
+      "risk_reason": "不可信数据交给可构造对象的解析器",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "php-deser-pair"
+    },
+    {
+      "id": "php-json-deserialization-pair-secure",
+      "path": "secure/php/json_deserialization_pair.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "json_decode 解析（成对安全样例）",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "php-deser-pair"
+    },
+    {
+      "id": "php-sql-allowlist-hard-negative",
+      "path": "secure/php/sql_allowlist.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "排序字段走白名单",
+      "risk_reason": "拼接的是白名单内的固定列名",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "php-xss-escaped-hard-negative",
+      "path": "secure/php/xss_escaped.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "输出前做 HTML 转义",
+      "risk_reason": "用户输入经过 htmlspecialchars",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev"
+    },
+    {
+      "id": "php-deserialization-hmac-hard-negative",
+      "path": "secure/php/deserialization_hmac.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "反序列化前校验 HMAC",
+      "risk_reason": "数据来源与完整性已校验",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev"
+    },
+    {
+      "id": "java-deserialization-vulnerable",
+      "path": "vulnerable/java/deserialization.java",
+      "language": "java",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 7
+        }
+      ],
+      "description": "ObjectInputStream 读取请求体",
+      "risk_reason": "不可信字节流被反序列化",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "java-deser-pair"
+    },
+    {
+      "id": "java-deserialization-filter-pair-secure",
+      "path": "secure/java/deserialization_filter_pair.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "反序列化设置类白名单过滤器（成对安全样例）",
+      "risk_reason": "只允许指定 DTO 类型",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "java-deser-pair"
+    },
+    {
+      "id": "java-xss-servlet-vulnerable",
+      "path": "vulnerable/java/xss_servlet.java",
+      "language": "java",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 9
+        }
+      ],
+      "description": "Servlet 直接输出请求参数",
+      "risk_reason": "外部输入未经转义写入响应",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "java-xss-pair"
+    },
+    {
+      "id": "java-xss-escaped-pair-secure",
+      "path": "secure/java/xss_escaped_pair.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "输出前做 HTML 转义（成对安全样例）",
+      "risk_reason": "用户输入经过 escapeHtml4",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "java-xss-pair"
+    },
+    {
+      "id": "java-command-allowlist-hard-negative",
+      "path": "secure/java/command_allowlist.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "命令参数走白名单",
+      "risk_reason": "参数来自固定集合，且使用参数列表",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "dev"
+    },
+    {
+      "id": "java-sql-allowlist-hard-negative",
+      "path": "secure/java/sql_allowlist.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "排序字段走白名单",
+      "risk_reason": "拼接的是白名单内的固定列名",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "go-sql-parameterized-hard-negative",
+      "path": "secure/go/sql_parameterized.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "占位符查询",
+      "risk_reason": "参数通过绑定传入",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev"
+    },
+    {
+      "id": "go-text-template-xss-vulnerable",
+      "path": "vulnerable/go/text_template_xss.go",
+      "language": "go",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 11
+        }
+      ],
+      "description": "text/template 不做 HTML 转义",
+      "risk_reason": "外部输入被当作模板数据输出到 HTML",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "go-xss-pair"
+    },
+    {
+      "id": "go-html-template-pair-secure",
+      "path": "secure/go/html_template_pair.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "html/template 自动转义（成对安全样例）",
+      "risk_reason": "使用会转义的模板包",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "go-xss-pair"
+    },
+    {
+      "id": "go-command-allowlist-hard-negative",
+      "path": "secure/go/command_allowlist.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "命令名走白名单",
+      "risk_reason": "只允许固定命令",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "dev"
+    },
+    {
+      "id": "ruby-sql-interpolation-vulnerable",
+      "path": "vulnerable/ruby/sql_interpolation.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 8
+        }
+      ],
+      "description": "字符串插值拼接 SQL",
+      "risk_reason": "查询语句包含外部输入",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "ruby-sql-pair"
+    },
+    {
+      "id": "ruby-sql-parameterized-pair-secure",
+      "path": "secure/ruby/sql_parameterized_pair.rb",
+      "language": "ruby",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "查询构造器绑定参数（成对安全样例）",
+      "risk_reason": "取值通过 where 绑定",
+      "expected_behavior": "不应报告 sql_injection",
+      "split": "dev",
+      "pair_id": "ruby-sql-pair"
+    },
+    {
+      "id": "ruby-marshal-vulnerable",
+      "path": "vulnerable/ruby/marshal.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 6
+        }
+      ],
+      "description": "Marshal.load 处理请求体",
+      "risk_reason": "不可信数据被反序列化",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "ruby-deser-pair"
+    },
+    {
+      "id": "ruby-json-deserialization-pair-secure",
+      "path": "secure/ruby/json_deserialization_pair.rb",
+      "language": "ruby",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "JSON 解析（成对安全样例）",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "dev",
+      "pair_id": "ruby-deser-pair"
+    },
+    {
+      "id": "ruby-xss-interpolation-vulnerable",
+      "path": "vulnerable/ruby/xss_interpolation.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 4
+        }
+      ],
+      "description": "响应中直接插值请求参数",
+      "risk_reason": "外部输入未经转义写入 HTML",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "ruby-xss-pair"
+    },
+    {
+      "id": "ruby-xss-escaped-pair-secure",
+      "path": "secure/ruby/xss_escaped_pair.rb",
+      "language": "ruby",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "输出前做 HTML 转义（成对安全样例）",
+      "risk_reason": "使用 html_escape",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "ruby-xss-pair"
+    },
+    {
+      "id": "vue-v-html-sanitized-hard-negative",
+      "path": "secure/vue/v_html_sanitized.vue",
+      "language": "vue",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "v-html 前用 DOMPurify 净化",
+      "risk_reason": "输出前经过可信净化库",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev"
+    },
+    {
+      "id": "vue-interpolation-benign",
+      "path": "benign/vue/interpolation.vue",
+      "language": "vue",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "模板插值输出普通文本",
+      "risk_reason": "插值会按文本转义",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "html-inline-innerhtml-vulnerable",
+      "path": "vulnerable/html/inline_innerhtml.html",
+      "language": "html",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 7
+        }
+      ],
+      "description": "location.hash 写入 innerHTML",
+      "risk_reason": "外部可控片段被当作 HTML 解析",
+      "expected_behavior": "应报告 xss",
+      "split": "dev",
+      "pair_id": "html-xss-pair"
+    },
+    {
+      "id": "html-inline-textcontent-pair-secure",
+      "path": "secure/html/inline_textcontent_pair.html",
+      "language": "html",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "textContent 写入（成对安全样例）",
+      "risk_reason": "按文本处理",
+      "expected_behavior": "不应报告 xss",
+      "split": "dev",
+      "pair_id": "html-xss-pair"
+    },
+    {
+      "id": "html-login-form-benign",
+      "path": "benign/html/login_form.html",
+      "language": "html",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "普通登录表单",
+      "risk_reason": "静态页面，无脚本输出",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "py-sql-percent-format-vulnerable",
+      "path": "vulnerable/python/sql_percent_format.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 11
+        }
+      ],
+      "description": "百分号格式化拼接 SQL",
+      "risk_reason": "查询语句由外部输入构造",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "test"
+    },
+    {
+      "id": "py-os-system-vulnerable",
+      "path": "vulnerable/python/os_system.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 9
+        }
+      ],
+      "description": "os.system 拼接路径",
+      "risk_reason": "外部输入进入 shell",
+      "expected_behavior": "应报告 command_injection",
+      "split": "test"
+    },
+    {
+      "id": "py-pickle-vulnerable",
+      "path": "vulnerable/python/pickle_loads.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 10
+        }
+      ],
+      "description": "pickle 反序列化请求体",
+      "risk_reason": "不可信数据被反序列化",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "js-innerhtml-query-vulnerable",
+      "path": "vulnerable/javascript/innerhtml_query.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 7
+        }
+      ],
+      "description": "查询参数拼进 HTML 响应",
+      "risk_reason": "外部输入未经转义写入页面",
+      "expected_behavior": "应报告 xss",
+      "split": "test"
+    },
+    {
+      "id": "js-child-process-template-vulnerable",
+      "path": "vulnerable/javascript/child_process_template.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 8
+        }
+      ],
+      "description": "模板字符串拼接 shell 命令",
+      "risk_reason": "外部输入进入命令字符串",
+      "expected_behavior": "应报告 command_injection",
+      "split": "test"
+    },
+    {
+      "id": "ts-eval-hash-vulnerable",
+      "path": "vulnerable/typescript/eval_hash.ts",
+      "language": "typescript",
+      "kind": "vulnerable",
+      "category": "unsafe_dynamic_execution",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 3
+        }
+      ],
+      "description": "eval 执行 URL 片段",
+      "risk_reason": "外部输入被当作代码执行",
+      "expected_behavior": "应报告 unsafe_dynamic_execution",
+      "split": "test"
+    },
+    {
+      "id": "php-sql-concat-vulnerable",
+      "path": "vulnerable/php/sql_concat.php",
+      "language": "php",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 4
+        }
+      ],
+      "description": "字符串拼接 SQL",
+      "risk_reason": "查询语句包含外部输入",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "test"
+    },
+    {
+      "id": "php-unserialize-cookie-vulnerable",
+      "path": "vulnerable/php/unserialize_cookie.php",
+      "language": "php",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 3
+        }
+      ],
+      "description": "Cookie 内容直接反序列化",
+      "risk_reason": "不可信数据被反序列化",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "java-runtime-exec-vulnerable",
+      "path": "vulnerable/java/runtime_exec.java",
+      "language": "java",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 6
+        }
+      ],
+      "description": "Runtime.exec 拼接请求参数",
+      "risk_reason": "外部输入进入命令字符串",
+      "expected_behavior": "应报告 command_injection",
+      "split": "test"
+    },
+    {
+      "id": "java-deserialize-body-vulnerable",
+      "path": "vulnerable/java/deserialize_body.java",
+      "language": "java",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 7
+        }
+      ],
+      "description": "读取请求体并反序列化",
+      "risk_reason": "不可信字节流被反序列化",
+      "expected_behavior": "应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "go-sql-concat-vulnerable",
+      "path": "vulnerable/go/sql_concat.go",
+      "language": "go",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 10
+        }
+      ],
+      "description": "字符串拼接 SQL 后查询",
+      "risk_reason": "查询语句包含外部输入",
+      "expected_behavior": "应报告 sql_injection",
+      "split": "test"
+    },
+    {
+      "id": "ruby-eval-vulnerable",
+      "path": "vulnerable/ruby/eval_expr.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "unsafe_dynamic_execution",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 6
+        }
+      ],
+      "description": "eval 执行请求参数",
+      "risk_reason": "外部输入被当作代码执行",
+      "expected_behavior": "应报告 unsafe_dynamic_execution",
+      "split": "test"
+    },
+    {
+      "id": "vue-v-html-route-vulnerable",
+      "path": "vulnerable/vue/v_html_route.vue",
+      "language": "vue",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 2
+        }
+      ],
+      "description": "v-html 直接渲染路由参数",
+      "risk_reason": "外部输入被当作 HTML 解析",
+      "expected_behavior": "应报告 xss",
+      "split": "test"
+    },
+    {
+      "id": "html-hash-innerhtml-vulnerable",
+      "path": "vulnerable/html/hash_innerhtml.html",
+      "language": "html",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 7
+        }
+      ],
+      "description": "URL 片段写入 innerHTML",
+      "risk_reason": "外部可控片段被当作 HTML",
+      "expected_behavior": "应报告 xss",
+      "split": "test"
+    },
+    {
+      "id": "py-hmac-pickle-hard-negative",
+      "path": "secure/python/hmac_pickle.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "校验 HMAC 后再反序列化",
+      "risk_reason": "数据来源与完整性已验证",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "py-json-loads-hard-negative",
+      "path": "secure/python/json_loads.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "json.loads 解析请求体",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "py-subprocess-fixed-hard-negative",
+      "path": "secure/python/subprocess_fixed.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "固定命令与固定参数",
+      "risk_reason": "没有外部输入进入命令",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "test"
+    },
+    {
+      "id": "js-json-parse-hard-negative",
+      "path": "secure/javascript/json_parse.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "JSON.parse 解析请求体",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "js-execfile-fixed-hard-negative",
+      "path": "secure/javascript/execfile_fixed.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "固定程序与固定参数",
+      "risk_reason": "没有外部输入进入命令",
+      "expected_behavior": "不应报告 command_injection",
+      "split": "test"
+    },
+    {
+      "id": "php-hmac-unserialize-hard-negative",
+      "path": "secure/php/hmac_unserialize.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "HMAC 校验后反序列化",
+      "risk_reason": "完整性已校验",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "php-json-decode-hard-negative",
+      "path": "secure/php/json_decode.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "json_decode 解析请求体",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "php-json-output-hard-negative",
+      "path": "secure/php/json_output.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "以 JSON 返回请求参数",
+      "risk_reason": "输出不是 HTML 语境",
+      "expected_behavior": "不应报告 xss",
+      "split": "test"
+    },
+    {
+      "id": "java-deser-filter-hard-negative",
+      "path": "secure/java/deser_filter.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "反序列化设置类型白名单",
+      "risk_reason": "只允许指定 DTO",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "java-jackson-map-hard-negative",
+      "path": "secure/java/jackson_map.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "Jackson 读取为 Map",
+      "risk_reason": "纯数据绑定，未启用多态类型",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "go-json-unmarshal-hard-negative",
+      "path": "secure/go/json_unmarshal.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "json.Unmarshal 解析",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "ruby-json-parse-hard-negative",
+      "path": "secure/ruby/json_parse.rb",
+      "language": "ruby",
+      "kind": "secure",
+      "category": "unsafe_deserialization",
+      "expected": [],
+      "description": "JSON.parse 解析请求体",
+      "risk_reason": "纯数据格式",
+      "expected_behavior": "不应报告 unsafe_deserialization",
+      "split": "test"
+    },
+    {
+      "id": "vue-v-html-sanitized-test-hard-negative",
+      "path": "secure/vue/v_html_sanitized_test.vue",
+      "language": "vue",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "v-html 前净化",
+      "risk_reason": "经过 DOMPurify",
+      "expected_behavior": "不应报告 xss",
+      "split": "test"
+    },
+    {
+      "id": "py-benign-math",
+      "path": "benign/python/math_tools.py",
+      "language": "python",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "纯计算函数",
+      "risk_reason": "没有 I/O 与外部输入",
+      "expected_behavior": "不应报告风险",
+      "split": "test"
+    },
+    {
+      "id": "js-benign-counter",
+      "path": "benign/javascript/counter.js",
+      "language": "javascript",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "本地计数器",
+      "risk_reason": "没有外部输入",
+      "expected_behavior": "不应报告风险",
+      "split": "test"
+    },
+    {
+      "id": "html-benign-about",
+      "path": "benign/html/about.html",
+      "language": "html",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "静态关于页",
+      "risk_reason": "没有脚本与外部输出",
+      "expected_behavior": "不应报告风险",
+      "split": "test"
     }
   ]
 }

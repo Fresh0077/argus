@@ -320,3 +320,27 @@ def test_evaluation_passes_production_features_to_detector(monkeypatch: pytest.M
         return LlmOutcome(state=AnalyzerState.SUCCESS)
     monkeypatch.setattr(runner, "detect_llm_findings", detector)
     assert run_llm(samples, 2, enabled=True).evaluated_count == 1
+
+
+def test_dataset_sizes_and_split() -> None:
+    """课设规模的样例集：扩到 70 以上，并区分 dev/test。"""
+    manifest = load_manifest(SAMPLES_DIR / "manifest.json")
+    samples = load_samples(SAMPLES_DIR, manifest)
+
+    assert len(samples) >= 70
+    dev = [sample for sample in samples if sample.spec.split == "dev"]
+    test = [sample for sample in samples if sample.spec.split == "test"]
+    assert len(dev) >= 30
+    assert len(test) >= 30
+
+
+def test_paired_samples_are_complete() -> None:
+    manifest = load_manifest(SAMPLES_DIR / "manifest.json")
+    pairs: dict[str, list[str]] = {}
+    for sample in manifest.samples:
+        if sample.pair_id:
+            pairs.setdefault(sample.pair_id, []).append(sample.kind)
+
+    assert len(pairs) >= 8
+    for pair_id, kinds in pairs.items():
+        assert sorted(kinds) == ["secure", "vulnerable"], pair_id

@@ -1,0 +1,9 @@
+POST /upload HTTP/1.1
+Host: example.com
+Content-Type: multipart/form-data; boundary=----demo-boundary-two
+
+------demo-boundary-two
+Content-Disposition: form-data; name="title"
+
+sample
+------demo-boundary-two--

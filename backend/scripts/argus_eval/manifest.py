@@ -63,6 +63,10 @@ class SampleSpec(BaseModel):
     description: str
     risk_reason: str
     expected_behavior: str
+    #: 数据划分：dev 用于调提示词，test 只用于最终报告。
+    split: Literal["dev", "test"] = "dev"
+    #: 成对样例的共享标识（安全/不安全各一条）。
+    pair_id: str | None = None
 
     @field_validator("path")
     @classmethod
@@ -124,6 +128,19 @@ class Manifest(BaseModel):
         paths = [sample.path for sample in self.samples]
         if len(paths) != len(set(paths)):
             raise ValueError("样例 path 重复")
+
+        pairs: dict[str, list[SampleSpec]] = {}
+        for sample in self.samples:
+            if sample.pair_id:
+                pairs.setdefault(sample.pair_id, []).append(sample)
+        for pair_id, members in pairs.items():
+            if len(members) != 2:
+                raise ValueError(f"成对样例 {pair_id} 必须恰好包含两条")
+            kinds = {member.kind for member in members}
+            if kinds != {"vulnerable", "secure"}:
+                raise ValueError(
+                    f"成对样例 {pair_id} 必须一条 vulnerable、一条 secure"
+                )
         return self
 
 

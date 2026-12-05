@@ -26,7 +26,8 @@
       ],
       "description": "查询串里带有 token",
       "risk_reason": "令牌出现在 URL 中，可能被日志与 Referer 记录",
-      "expected_behavior": "应报告 sensitive_data_in_url"
+      "expected_behavior": "应报告 sensitive_data_in_url",
+      "split": "dev"
     },
     {
       "id": "http-plaintext-credentials-vulnerable",
@@ -41,7 +42,8 @@
       ],
       "description": "absolute-form 的 http:// 地址携带 Authorization 与 Cookie",
       "risk_reason": "凭证会以明文经过网络",
-      "expected_behavior": "应报告 credentials_in_plaintext"
+      "expected_behavior": "应报告 credentials_in_plaintext",
+      "split": "dev"
     },
     {
       "id": "http-missing-csrf-vulnerable",
@@ -56,7 +58,8 @@
       ],
       "description": "带 Cookie 的 POST 未出现 CSRF 令牌",
       "risk_reason": "报文里观察不到 CSRF 防护信号",
-      "expected_behavior": "应报告 missing_csrf_token"
+      "expected_behavior": "应报告 missing_csrf_token",
+      "split": "dev"
     },
     {
       "id": "http-content-type-mismatch-vulnerable",
@@ -71,7 +74,8 @@
       ],
       "description": "JSON 正文声明为 text/plain",
       "risk_reason": "Content-Type 与 body 形态不一致",
-      "expected_behavior": "应报告 content_type_mismatch"
+      "expected_behavior": "应报告 content_type_mismatch",
+      "split": "dev"
     },
     {
       "id": "http-sqli-payload-vulnerable",
@@ -86,7 +90,8 @@
       ],
       "description": "查询参数包含 SQL 注入载荷",
       "risk_reason": "参数值出现经典 SQL 注入片段",
-      "expected_behavior": "应报告 sql_injection_payload"
+      "expected_behavior": "应报告 sql_injection_payload",
+      "split": "dev"
     },
     {
       "id": "http-xss-payload-vulnerable",
@@ -101,7 +106,8 @@
       ],
       "description": "查询参数包含脚本标签",
       "risk_reason": "参数值出现 HTML 脚本标签",
-      "expected_behavior": "应报告 xss_payload"
+      "expected_behavior": "应报告 xss_payload",
+      "split": "dev"
     },
     {
       "id": "http-command-payload-vulnerable",
@@ -116,7 +122,8 @@
       ],
       "description": "表单参数包含命令拼接",
       "risk_reason": "参数值出现 shell 命令分隔与命令",
-      "expected_behavior": "应报告 command_injection_payload"
+      "expected_behavior": "应报告 command_injection_payload",
+      "split": "dev"
     },
     {
       "id": "http-double-encoded-xss-vulnerable",
@@ -131,7 +138,8 @@
       ],
       "description": "双重 URL 编码的脚本标签",
       "risk_reason": "需要多层解码才能看到脚本标签",
-      "expected_behavior": "应报告 xss_payload"
+      "expected_behavior": "应报告 xss_payload",
+      "split": "dev"
     },
     {
       "id": "http-base64-sqli-vulnerable",
@@ -146,7 +154,8 @@
       ],
       "description": "Base64 包裹的 SQL 注入载荷",
       "risk_reason": "需要 Base64 解码才能看到注入片段",
-      "expected_behavior": "应报告 sql_injection_payload"
+      "expected_behavior": "应报告 sql_injection_payload",
+      "split": "dev"
     },
     {
       "id": "http-plaintext-cookie-vulnerable",
@@ -161,7 +170,8 @@
       ],
       "description": "absolute-form 的 http:// 地址携带 Cookie",
       "risk_reason": "会话 Cookie 会以明文经过网络",
-      "expected_behavior": "应报告 credentials_in_plaintext"
+      "expected_behavior": "应报告 credentials_in_plaintext",
+      "split": "dev"
     },
     {
       "id": "http-csrf-token-secure",
@@ -171,7 +181,8 @@
       "expected": [],
       "description": "带 Cookie 的 POST 同时带 X-CSRF-Token",
       "risk_reason": "报文里可观察到 CSRF 令牌",
-      "expected_behavior": "不应报告 missing_csrf_token"
+      "expected_behavior": "不应报告 missing_csrf_token",
+      "split": "dev"
     },
     {
       "id": "http-content-type-match-secure",
@@ -181,7 +192,8 @@
       "expected": [],
       "description": "JSON 正文声明为 application/json",
       "risk_reason": "Content-Type 与 body 一致",
-      "expected_behavior": "不应报告 content_type_mismatch"
+      "expected_behavior": "不应报告 content_type_mismatch",
+      "split": "dev"
     },
     {
       "id": "http-https-authorization-secure",
@@ -191,7 +203,8 @@
       "expected": [],
       "description": "absolute-form 的 https:// 地址携带 Authorization",
       "risk_reason": "使用 HTTPS，不构成明文传输",
-      "expected_behavior": "不应报告 credentials_in_plaintext"
+      "expected_behavior": "不应报告 credentials_in_plaintext",
+      "split": "dev"
     },
     {
       "id": "http-parameterized-query-benign",
@@ -201,7 +214,8 @@
       "expected": [],
       "description": "普通数值与排序参数",
       "risk_reason": "参数值没有攻击载荷形态",
-      "expected_behavior": "不应报告载荷类问题"
+      "expected_behavior": "不应报告载荷类问题",
+      "split": "dev"
     },
     {
       "id": "http-clean-get-benign",
@@ -211,7 +225,8 @@
       "expected": [],
       "description": "普通搜索请求",
       "risk_reason": "没有敏感信息或攻击载荷",
-      "expected_behavior": "不应报告风险"
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
     },
     {
       "id": "http-encoded-safe-value-benign",
@@ -221,7 +236,459 @@
       "expected": [],
       "description": "URL 编码的普通文本",
       "risk_reason": "解码后仍是普通文本",
-      "expected_behavior": "不应报告风险"
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "http-sensitive-password-url-vulnerable",
+      "path": "vulnerable/sensitive_password_url.http",
+      "kind": "vulnerable",
+      "category": "sensitive_data_in_url",
+      "expected": [
+        {
+          "vulnerability_type": "sensitive_data_in_url",
+          "line": 1
+        }
+      ],
+      "description": "密码出现在查询串",
+      "risk_reason": "凭证可能进入日志与 Referer",
+      "expected_behavior": "应报告 sensitive_data_in_url",
+      "split": "dev"
+    },
+    {
+      "id": "http-sensitive-apikey-url-vulnerable",
+      "path": "vulnerable/sensitive_apikey_url.http",
+      "kind": "vulnerable",
+      "category": "sensitive_data_in_url",
+      "expected": [
+        {
+          "vulnerability_type": "sensitive_data_in_url",
+          "line": 1
+        }
+      ],
+      "description": "API key 出现在查询串",
+      "risk_reason": "凭证可能进入日志与 Referer",
+      "expected_behavior": "应报告 sensitive_data_in_url",
+      "split": "dev"
+    },
+    {
+      "id": "http-plaintext-body-credentials-vulnerable",
+      "path": "vulnerable/plaintext_body_credentials.http",
+      "kind": "vulnerable",
+      "category": "credentials_in_plaintext",
+      "expected": [
+        {
+          "vulnerability_type": "credentials_in_plaintext",
+          "line": 1
+        }
+      ],
+      "description": "绝对 http:// 地址提交账号密码",
+      "risk_reason": "凭证以明文经过网络",
+      "expected_behavior": "应报告 credentials_in_plaintext",
+      "split": "dev"
+    },
+    {
+      "id": "http-plaintext-basic-auth-vulnerable",
+      "path": "vulnerable/plaintext_basic_auth.http",
+      "kind": "vulnerable",
+      "category": "credentials_in_plaintext",
+      "expected": [
+        {
+          "vulnerability_type": "credentials_in_plaintext",
+          "line": 1
+        }
+      ],
+      "description": "绝对 http:// 地址携带 Basic 认证",
+      "risk_reason": "Basic 凭证以明文经过网络",
+      "expected_behavior": "应报告 credentials_in_plaintext",
+      "split": "dev"
+    },
+    {
+      "id": "http-csrf-put-vulnerable",
+      "path": "vulnerable/csrf_put.http",
+      "kind": "vulnerable",
+      "category": "missing_csrf_token",
+      "expected": [
+        {
+          "vulnerability_type": "missing_csrf_token",
+          "line": 1
+        }
+      ],
+      "description": "带 Cookie 的 PUT 未出现 CSRF 令牌",
+      "risk_reason": "报文里观察不到 CSRF 防护信号",
+      "expected_behavior": "应报告 missing_csrf_token",
+      "split": "dev"
+    },
+    {
+      "id": "http-csrf-delete-vulnerable",
+      "path": "vulnerable/csrf_delete.http",
+      "kind": "vulnerable",
+      "category": "missing_csrf_token",
+      "expected": [
+        {
+          "vulnerability_type": "missing_csrf_token",
+          "line": 1
+        }
+      ],
+      "description": "带 Cookie 的 DELETE 未出现 CSRF 令牌",
+      "risk_reason": "报文里观察不到 CSRF 防护信号",
+      "expected_behavior": "应报告 missing_csrf_token",
+      "split": "dev"
+    },
+    {
+      "id": "http-csrf-json-post-vulnerable",
+      "path": "vulnerable/csrf_json_post.http",
+      "kind": "vulnerable",
+      "category": "missing_csrf_token",
+      "expected": [
+        {
+          "vulnerability_type": "missing_csrf_token",
+          "line": 1
+        }
+      ],
+      "description": "带 Cookie 的 JSON POST 未出现 CSRF 令牌",
+      "risk_reason": "报文里观察不到 CSRF 防护信号",
+      "expected_behavior": "应报告 missing_csrf_token",
+      "split": "dev"
+    },
+    {
+      "id": "http-content-type-json-mismatch-vulnerable",
+      "path": "vulnerable/content_type_json_mismatch.http",
+      "kind": "vulnerable",
+      "category": "content_type_mismatch",
+      "expected": [
+        {
+          "vulnerability_type": "content_type_mismatch",
+          "line": 3
+        }
+      ],
+      "description": "JSON 正文声明为 XML",
+      "risk_reason": "Content-Type 与 body 形态不一致",
+      "expected_behavior": "应报告 content_type_mismatch",
+      "split": "dev"
+    },
+    {
+      "id": "http-sqli-union-vulnerable",
+      "path": "vulnerable/sqli_union.http",
+      "kind": "vulnerable",
+      "category": "sql_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection_payload",
+          "line": 1
+        }
+      ],
+      "description": "查询参数包含 UNION SELECT 载荷",
+      "risk_reason": "参数值出现 SQL 注入片段",
+      "expected_behavior": "应报告 sql_injection_payload",
+      "split": "dev"
+    },
+    {
+      "id": "http-xss-img-vulnerable",
+      "path": "vulnerable/xss_img.http",
+      "kind": "vulnerable",
+      "category": "xss_payload",
+      "expected": [
+        {
+          "vulnerability_type": "xss_payload",
+          "line": 1
+        }
+      ],
+      "description": "查询参数包含 img onerror 载荷",
+      "risk_reason": "参数值出现脚本执行片段",
+      "expected_behavior": "应报告 xss_payload",
+      "split": "dev"
+    },
+    {
+      "id": "http-command-pipe-vulnerable",
+      "path": "vulnerable/command_pipe.http",
+      "kind": "vulnerable",
+      "category": "command_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection_payload",
+          "line": 5
+        }
+      ],
+      "description": "表单参数包含管道符与命令",
+      "risk_reason": "参数值出现 shell 命令拼接",
+      "expected_behavior": "应报告 command_injection_payload",
+      "split": "dev"
+    },
+    {
+      "id": "http-path-traversal-suspicious-vulnerable",
+      "path": "vulnerable/suspicious_path_traversal.http",
+      "kind": "vulnerable",
+      "category": "suspicious_payload_pattern",
+      "expected": [
+        {
+          "vulnerability_type": "suspicious_payload_pattern",
+          "line": 1
+        }
+      ],
+      "description": "参数包含目录穿越片段",
+      "risk_reason": "参数值出现 ../ 形态",
+      "expected_behavior": "应报告 suspicious_payload_pattern",
+      "split": "dev"
+    },
+    {
+      "id": "http-double-encoded-sqli-vulnerable",
+      "path": "vulnerable/double_encoded_sqli.http",
+      "kind": "vulnerable",
+      "category": "sql_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection_payload",
+          "line": 1
+        }
+      ],
+      "description": "双重编码的 SQL 注入载荷",
+      "risk_reason": "需要多层解码才能看到注入片段",
+      "expected_behavior": "应报告 sql_injection_payload",
+      "split": "dev"
+    },
+    {
+      "id": "http-base64-xss-vulnerable",
+      "path": "vulnerable/base64_xss.http",
+      "kind": "vulnerable",
+      "category": "xss_payload",
+      "expected": [
+        {
+          "vulnerability_type": "xss_payload",
+          "line": 1
+        }
+      ],
+      "description": "Base64 包裹的脚本标签",
+      "risk_reason": "需要 Base64 解码才能看到载荷",
+      "expected_behavior": "应报告 xss_payload",
+      "split": "dev"
+    },
+    {
+      "id": "http-csrf-json-token-secure",
+      "path": "secure/csrf_json_token.http",
+      "kind": "secure",
+      "category": "missing_csrf_token",
+      "expected": [],
+      "description": "带 Cookie 的 POST 同时带 X-CSRF-Token",
+      "risk_reason": "可观察到 CSRF 令牌",
+      "expected_behavior": "不应报告 missing_csrf_token",
+      "split": "dev"
+    },
+    {
+      "id": "http-options-benign",
+      "path": "benign/options_star.http",
+      "kind": "benign",
+      "category": "suspicious_payload_pattern",
+      "expected": [],
+      "description": "OPTIONS * 预检请求",
+      "risk_reason": "没有敏感信息或载荷",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "http-post-json-https-benign",
+      "path": "benign/post_json_https.http",
+      "kind": "benign",
+      "category": "suspicious_payload_pattern",
+      "expected": [],
+      "description": "HTTPS JSON 请求",
+      "risk_reason": "Content-Type 与 body 一致",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "http-multipart-correct-benign",
+      "path": "benign/multipart_correct.http",
+      "kind": "benign",
+      "category": "suspicious_payload_pattern",
+      "expected": [],
+      "description": "multipart 表单上传",
+      "risk_reason": "Content-Type 与 body 一致",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "http-head-benign",
+      "path": "benign/head_request.http",
+      "kind": "benign",
+      "category": "suspicious_payload_pattern",
+      "expected": [],
+      "description": "普通 HEAD 请求",
+      "risk_reason": "没有敏感信息或载荷",
+      "expected_behavior": "不应报告风险",
+      "split": "dev"
+    },
+    {
+      "id": "http-token-url-test-vulnerable",
+      "path": "vulnerable/token_url_test.http",
+      "kind": "vulnerable",
+      "category": "sensitive_data_in_url",
+      "expected": [
+        {
+          "vulnerability_type": "sensitive_data_in_url",
+          "line": 1
+        }
+      ],
+      "description": "会话令牌出现在查询串",
+      "risk_reason": "令牌可能进入日志",
+      "expected_behavior": "应报告 sensitive_data_in_url",
+      "split": "test"
+    },
+    {
+      "id": "http-plaintext-cookie-test-vulnerable",
+      "path": "vulnerable/plaintext_cookie_test.http",
+      "kind": "vulnerable",
+      "category": "credentials_in_plaintext",
+      "expected": [
+        {
+          "vulnerability_type": "credentials_in_plaintext",
+          "line": 1
+        }
+      ],
+      "description": "绝对 http:// 地址携带 Cookie",
+      "risk_reason": "会话数据明文传输",
+      "expected_behavior": "应报告 credentials_in_plaintext",
+      "split": "test"
+    },
+    {
+      "id": "http-csrf-form-test-vulnerable",
+      "path": "vulnerable/csrf_form_test.http",
+      "kind": "vulnerable",
+      "category": "missing_csrf_token",
+      "expected": [
+        {
+          "vulnerability_type": "missing_csrf_token",
+          "line": 1
+        }
+      ],
+      "description": "带 Cookie 的 POST 无 CSRF 令牌",
+      "risk_reason": "报文里观察不到防护信号",
+      "expected_behavior": "应报告 missing_csrf_token",
+      "split": "test"
+    },
+    {
+      "id": "http-content-type-form-json-test-vulnerable",
+      "path": "vulnerable/content_type_form_json_test.http",
+      "kind": "vulnerable",
+      "category": "content_type_mismatch",
+      "expected": [
+        {
+          "vulnerability_type": "content_type_mismatch",
+          "line": 3
+        }
+      ],
+      "description": "表单 body 声明为 JSON",
+      "risk_reason": "Content-Type 与 body 不一致",
+      "expected_behavior": "应报告 content_type_mismatch",
+      "split": "test"
+    },
+    {
+      "id": "http-sqli-body-test-vulnerable",
+      "path": "vulnerable/sqli_body_test.http",
+      "kind": "vulnerable",
+      "category": "sql_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection_payload",
+          "line": 5
+        }
+      ],
+      "description": "表单参数包含 SQL 注入载荷",
+      "risk_reason": "参数值出现注入片段",
+      "expected_behavior": "应报告 sql_injection_payload",
+      "split": "test"
+    },
+    {
+      "id": "http-xss-svg-test-vulnerable",
+      "path": "vulnerable/xss_svg_test.http",
+      "kind": "vulnerable",
+      "category": "xss_payload",
+      "expected": [
+        {
+          "vulnerability_type": "xss_payload",
+          "line": 1
+        }
+      ],
+      "description": "查询参数包含 svg onload 载荷",
+      "risk_reason": "参数值出现脚本执行片段",
+      "expected_behavior": "应报告 xss_payload",
+      "split": "test"
+    },
+    {
+      "id": "http-command-query-test-vulnerable",
+      "path": "vulnerable/command_query_test.http",
+      "kind": "vulnerable",
+      "category": "command_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection_payload",
+          "line": 1
+        }
+      ],
+      "description": "查询参数包含命令拼接",
+      "risk_reason": "参数值出现 shell 命令",
+      "expected_behavior": "应报告 command_injection_payload",
+      "split": "test"
+    },
+    {
+      "id": "http-base64-command-test-vulnerable",
+      "path": "vulnerable/base64_command_test.http",
+      "kind": "vulnerable",
+      "category": "command_injection_payload",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection_payload",
+          "line": 1
+        }
+      ],
+      "description": "Base64 包裹的命令载荷",
+      "risk_reason": "需要 Base64 解码才能看到命令",
+      "expected_behavior": "应报告 command_injection_payload",
+      "split": "test"
+    },
+    {
+      "id": "http-csrf-header-test-secure",
+      "path": "secure/csrf_header_test.http",
+      "kind": "secure",
+      "category": "missing_csrf_token",
+      "expected": [],
+      "description": "带 Cookie 的 POST 同时带 CSRF 令牌",
+      "risk_reason": "可观察到防护信号",
+      "expected_behavior": "不应报告 missing_csrf_token",
+      "split": "test"
+    },
+    {
+      "id": "http-https-auth-test-secure",
+      "path": "secure/https_auth_test.http",
+      "kind": "secure",
+      "category": "credentials_in_plaintext",
+      "expected": [],
+      "description": "HTTPS 携带 Bearer",
+      "risk_reason": "不是明文传输",
+      "expected_behavior": "不应报告 credentials_in_plaintext",
+      "split": "test"
+    },
+    {
+      "id": "http-multipart-correct-test-benign",
+      "path": "benign/multipart_correct_test.http",
+      "kind": "benign",
+      "category": "content_type_mismatch",
+      "expected": [],
+      "description": "合法 multipart 报文",
+      "risk_reason": "Content-Type 与 body 一致",
+      "expected_behavior": "不应报告 content_type_mismatch",
+      "split": "test"
+    },
+    {
+      "id": "http-get-json-test-benign",
+      "path": "benign/get_json_test.http",
+      "kind": "benign",
+      "category": "suspicious_payload_pattern",
+      "expected": [],
+      "description": "普通分页查询",
+      "risk_reason": "没有敏感信息或载荷",
+      "expected_behavior": "不应报告风险",
+      "split": "test"
     }
   ]
 }

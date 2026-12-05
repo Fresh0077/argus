@@ -25,10 +25,10 @@
 
 | 命令 | 结果 |
 |---|---|
-| `python -m scripts.evaluate` | 读取 33 个样例（风险 18 / 安全 11 / 普通 4），LLM 未启用，不计算指标 |
-| `python -m scripts.evaluate_http` | 读取 16 个样例（风险 10 / 安全 3 / 普通 3），LLM 未启用，不计算指标 |
-| `python -m scripts.evaluate --enable-llm` | 33/33 成功；提示词调整后 TP=19 FP=0 FN=0，P/R/F1 = 1.000 |
-| `python -m scripts.evaluate_http --enable-llm` | 16/16 成功；提示词调整后 TP=10 FP=0 FN=0，P/R/F1 = 1.000 |
+| `python -m scripts.evaluate` | 读取 109 个样例（dev 79 / test 30），LLM 未启用，不计算指标 |
+| `python -m scripts.evaluate_http` | 读取 47 个样例（dev 35 / test 12），LLM 未启用，不计算指标 |
+| `python -m scripts.evaluate --split test --enable-llm` | 30/30 成功；TP=14 FP=0 FN=0，P/R/F1 = 1.000 |
+| `python -m scripts.evaluate_http --split test --enable-llm` | 12/12 成功；TP=7 FP=0 FN=1，P=1.000 / R=0.875 / F1=0.933 |
 
 真实 LLM 指标已写入 `docs/evaluation.md`。评估会把样例发送到所配置的服务商。
 

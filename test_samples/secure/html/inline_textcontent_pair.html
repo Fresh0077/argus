@@ -1,0 +1,10 @@
+<!doctype html>
+<html>
+  <body>
+    <div id="output"></div>
+    <script>
+      const hash = decodeURIComponent(location.hash.slice(1));
+      document.getElementById('output').textContent = hash;
+    </script>
+  </body>
+</html>

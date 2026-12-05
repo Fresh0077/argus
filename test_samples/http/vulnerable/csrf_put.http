@@ -1,0 +1,6 @@
+PUT /profile HTTP/1.1
+Host: example.com
+Cookie: session=demo-session-value
+Content-Type: application/json
+
+{"displayName":"alice"}

@@ -1,0 +1,4 @@
+GET https://api.example.com/me HTTP/1.1
+Host: api.example.com
+Authorization: Bearer demo-token-789
+
