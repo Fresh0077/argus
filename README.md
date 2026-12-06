@@ -4,9 +4,16 @@
 
 ### 智能代码安全分析与 HTTP 请求审计平台
 
-一个面向开发与安全学习场景的 Web 安全辅助工具：结合代码特征提取与可选的 LLM 语义分析，提供候选风险发现、HTTP 请求内容审计、修复建议和扫描报告管理。
+一个面向开发与安全学习场景的 Web 安全辅助工具：以 LLM 语义分析为核心，结合代码特征上下文，提供候选风险发现、HTTP 请求审计、修复建议和扫描报告管理。
 
-**React · TypeScript · FastAPI · Python · SQLite · LLM**
+![React](https://img.shields.io/badge/React-18.3.1-61DAFB?logo=react&logoColor=000000)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178C6?logo=typescript&logoColor=ffffff)
+![Vite](https://img.shields.io/badge/Vite-7.3.7-646CFF?logo=vite&logoColor=ffffff)
+![Ant Design](https://img.shields.io/badge/Ant%20Design-5.29.3-1677FF?logo=antdesign&logoColor=ffffff)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.115.14-009688?logo=fastapi&logoColor=ffffff)
+![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=ffffff)
+![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=ffffff)
+![License](https://img.shields.io/badge/License-MIT-yellow)
 
 </div>
 
@@ -16,7 +23,7 @@
 
 ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个工作场景：
 
-- **代码安全分析**：提交源码文本或上传单个代码文件，提取语言、行数及代码结构等特征；在显式启用并完成配置后，可调用兼容 OpenAI Chat Completions 接口的 LLM 进行语义分析，返回结构化的候选风险发现。
+- **代码安全分析**：提交源码文本或上传单个代码文件，提取语言、行数及代码结构等特征；当服务端 `.env` 启用 LLM 后，调用兼容 OpenAI Chat Completions 接口的模型进行语义分析，返回结构化的候选风险发现。
 - **HTTP 请求包审计**：解析用户提供的 HTTP/1.x 请求文本，对敏感字段进行脱敏，展示待发送给模型的预览；用户确认后，才会将确认后的脱敏内容交给 LLM 分析。
 
 平台还提供候选修复建议、差异预览、扫描与请求审计历史，以及 JSON / Markdown 报告导出。
@@ -30,37 +37,40 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 - 支持粘贴源码文本或上传单个代码文件。
 - 支持 Python、JavaScript、TypeScript、PHP、Java、Go、Ruby、HTML、Vue 等语言识别（具体上传扩展名以配置为准）。
 - 提取代码行数、字符数、函数、类和导入等结构特征，为分析提供上下文；这些特征本身不判定代码是否安全。
-- 可选接入 OpenAI-compatible LLM 服务，进行语义风险分析。
+- LLM 调用由服务端 `.env` 的 `LLM_ENABLED` 控制；前端不提供请求级开关。
+- 当前只有 LLM 这一路语义分析，不再包含本地规则或 Semgrep。
 - 对模型输出进行结构化校验、漏洞类别校验和行号范围校验；证据片段由服务端根据源码与有效行号提取。
-- 前端支持按严重程度、漏洞类型和来源筛选候选发现，并查看详情与代码证据。
+- 前端支持按严重程度和漏洞类型筛选候选发现，并查看详情与代码证据。
 
 ### 2. HTTP 请求包审计
 
 - 解析 HTTP/1.x 请求行、请求头、Query、Cookie 和请求 Body。
 - 对 Authorization、Cookie、敏感参数及常见令牌形式进行脱敏。
+- 对参数做多层解码（URL、HTML 实体、Unicode、Base64），把解码视图作为模型上下文。
 - 采用“先预览、再确认”的两阶段流程：预览阶段不调用 LLM；确认阶段校验预览指纹后才发送用户确认的脱敏文本。
 - 支持用户检查和编辑脱敏预览内容。
-- 只分析报文中可观察到的风险信号，不推断需要服务端验证的 SQL 注入、XSS、越权等漏洞。
-
+- 报告敏感信息进入 URL、明文传输凭证、未观察到 CSRF 令牌、Content-Type 不一致，以及疑似 SQL 注入 / XSS / 命令注入载荷。
+- 只报告报文本身可观察的信号，不确认服务端漏洞，也不重放请求。
 - 正式审计结果写入独立历史，可按时间回看并导出 JSON / Markdown 报告。
 - 历史只保存元数据、发现与分析器状态，不保存原始报文或完整脱敏报文。
 
 ### 3. 候选修复建议
 
-- 根据目标代码行附近的有限上下文请求 LLM 生成候选修复方案。
+- 根据目标代码行附近的有限上下文请求 LLM 生成候选修复方案；请求审计结果基于确认后的脱敏报文生成候选修复。
 - 校验模型返回结构及修复内容，生成统一 Diff 供用户审阅。
 - **不会自动修改、覆盖或执行用户的源代码。**
+- 历史记录没有原始源码或报文，因此不提供从历史生成补丁的入口。
 
 ### 4. 历史记录与报告
 
-- 使用 SQLite 保存扫描元数据、分析状态和候选发现。
-- 支持历史记录分页查询、详情查看和删除。
-- 支持导出 JSON 与 Markdown 格式报告。
-- 历史记录和报告不保存完整源代码，仅保留必要的摘要与证据片段。
+- 使用 SQLite 保存扫描与请求审计的元数据、分析状态和候选发现，两张表分别存放。
+- 两个模块共用一套历史列表与详情界面，支持分页查询、详情查看和删除。
+- 支持导出 JSON 与 Markdown 格式报告，文件名分别带扫描或请求审计前缀。
+- 历史记录和报告不保存完整源代码或原始报文，仅保留必要的摘要与证据片段。
 
 ### 5. 安全与隐私设计
 
-- LLM 默认关闭；只有服务端开关和请求级开关同时启用时才会调用模型。
+- LLM 默认关闭；是否调用完全由服务端 `.env` 的 `LLM_ENABLED` 决定，请求中不包含 LLM 开关。
 - 启用 LLM 后，待分析代码或经确认的脱敏请求文本会发送到所配置的第三方模型服务商。请勿提交真实密钥、个人数据或未获授权的代码。
 - 上传文件进行类型、大小和编码校验；服务不会执行、编译或导入待分析代码。
 - 配置限制 CORS 来源；状态变更接口校验 Origin。
@@ -75,8 +85,8 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 | 后端 | Python、FastAPI、Uvicorn | REST API 与业务编排 |
 | 数据校验 | Pydantic、pydantic-settings | 请求/响应模型与配置管理 |
 | HTTP 客户端 | httpx | 调用 OpenAI-compatible LLM API |
-| 数据存储 | SQLite | 本地扫描历史 |
-| 测试 | Pytest、HTTPX TestClient | 单元测试与接口集成测试 |
+| 数据存储 | SQLite | 本地扫描与请求审计历史 |
+| 测试 | Pytest、HTTPX TestClient、Vitest | 后端单元/集成测试与前端组件测试 |
 
 ## 项目结构
 
@@ -95,14 +105,16 @@ argus/
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
-│   │   ├── components/      # 页面组件
+│   │   ├── components/      # 页面组件与历史记录共用外壳
 │   │   ├── pages/           # 代码扫描与请求审计页面
 │   │   ├── services/        # API 客户端
 │   │   ├── types/           # 前后端契约类型
-│   │   └── utils/            # 过滤、格式化等工具
+│   │   └── utils/           # 过滤、格式化等工具
+│   ├── tests/               # Vitest 组件测试
 │   └── package.json
 ├── docs/                    # 架构、API、安全、评估等文档
-├── test_samples/            # 人工标注的安全/风险/普通代码样例
+├── test_samples/            # 代码与 HTTP 报文样例（dev / test 划分）
+├── LICENSE                  # MIT 许可协议
 ├── .env.example             # 后端配置模板
 └── README.md
 ```
@@ -171,9 +183,56 @@ LLM_API_KEY=你的_API_Key
 LLM_MODEL=你的模型名称
 ```
 
-保存后重启后端。除服务端配置外，发起代码扫描时还需要在请求选项中启用 LLM。
+保存后重启后端。前端不提供 LLM 开关；模型是否被调用只取决于该配置。
 
 > **隐私提醒**：启用 LLM 后，代码内容会发送到你配置的第三方模型服务商；HTTP 请求审计则只会在用户确认脱敏预览后发送确认文本。请先确认数据授权与服务商的数据处理政策。不要将 `.env` 或 API Key 提交到 Git 仓库。
+
+## 环境变量
+
+完整模板见 [`.env.example`](.env.example)。常用配置：
+
+| 变量 | 默认值 | 说明 |
+|---|---|---|
+| `APP_HOST` / `APP_PORT` | `127.0.0.1` / `8000` | 后端监听地址；默认只允许本机访问 |
+| `CORS_ALLOW_ORIGINS` | Vite 两个本地地址 | 允许的前端来源，状态变更接口还会校验 Origin |
+| `TRUSTED_HOSTS` | `localhost,127.0.0.1,::1` | 允许的 Host 头 |
+| `MAX_UPLOAD_SIZE_BYTES` | `1048576` | 单个上传文件字节上限 |
+| `MAX_SOURCE_CODE_CHARS` | `200000` | 直接提交代码的字符上限 |
+| `MAX_HTTP_REQUEST_CHARS` | `64000` | 单段 HTTP 报文上限 |
+| `SCAN_TIMEOUT_SECONDS` | `60` | 单次扫描的软预算 |
+| `LLM_ENABLED` | `false` | LLM 总开关，也是唯一开关 |
+| `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL` | 空 | OpenAI-compatible 服务配置 |
+| `LLM_MAX_INPUT_CHARS` | `12000` | 发送给模型的代码字符上限 |
+| `HISTORY_ENABLED` | `true` | 是否保存扫描与请求审计历史 |
+| `HISTORY_DB_PATH` | 空 | 留空时使用 `<项目根>/data/argus_history.db` |
+| `VITE_API_BASE_URL` | 空 | 前端 API 基地址；为空时走 Vite 代理 |
+
+> `.env` 已被 `.gitignore` 忽略；不要提交真实密钥。
+
+## 生产构建
+
+```powershell
+cd frontend
+npm ci
+npm run build
+```
+
+`frontend/dist` 为静态产物。后端仍以 `uvicorn app.main:app` 运行，建议由 Nginx 等反向代理同时提供静态文件并把 `/api` 转发到后端。
+
+- 前后端同源部署：`VITE_API_BASE_URL` 留空，代理 `/api`。
+- 前后端分离部署：构建前设置 `VITE_API_BASE_URL=https://你的后端地址`，并把前端域名加入 `CORS_ALLOW_ORIGINS`，同时按实际域名配置 `TRUSTED_HOSTS`。
+- 本项目**没有身份认证、速率限制或公网级防护**，默认只监听回环地址；不要直接暴露到公网。
+
+## 常见问题
+
+| 现象 | 处理 |
+|---|---|
+| 扫描成功但没有发现 | 检查 `.env` 的 `LLM_ENABLED` 与三项 LLM 配置，重启后端；前端没有 LLM 开关 |
+| `llm=unavailable` | 地址、密钥或模型名缺失，或配置格式不合法 |
+| 历史详情返回 503 | `HISTORY_ENABLED=false`，或数据库不可写 |
+| 上传被拒绝 | 检查扩展名白名单、文件大小与编码 |
+| 状态变更返回 403 | 浏览器 Origin 不在 `CORS_ALLOW_ORIGINS` 中 |
+| 端口被占用 | 修改 `APP_PORT` 或 Vite 端口，并同步代理配置 |
 
 ## API 与开发文档
 
@@ -197,6 +256,10 @@ LLM_MODEL=你的模型名称
 | `GET` | `/api/v1/history/{scan_id}` | 查询历史详情 |
 | `DELETE` | `/api/v1/history/{scan_id}` | 删除历史记录 |
 | `GET` | `/api/v1/history/{scan_id}/report` | 导出扫描报告 |
+| `GET` | `/api/v1/audit/request/history` | 查询请求审计历史 |
+| `GET` | `/api/v1/audit/request/history/{audit_id}` | 查询请求审计详情 |
+| `DELETE` | `/api/v1/audit/request/history/{audit_id}` | 删除请求审计历史 |
+| `GET` | `/api/v1/audit/request/history/{audit_id}/report` | 导出请求审计报告 |
 
 更多细节见：
 
@@ -207,6 +270,9 @@ LLM_MODEL=你的模型名称
 - [`docs/evaluation.md`](docs/evaluation.md) — 样例集与评估结果
 - [`docs/limitations.md`](docs/limitations.md) — 已知限制
 - [`docs/acceptance.md`](docs/acceptance.md) — 验收记录
+- [`docs/history.md`](docs/history.md) — 历史记录数据与接口
+- [`docs/report.md`](docs/report.md) — 报告导出
+- [`docs/repair.md`](docs/repair.md) — 候选修复
 - [`docs/security-review.md`](docs/security-review.md) — 安全审查
 
 ## 测试
@@ -221,18 +287,36 @@ python -m pytest
 
 项目包含针对配置、安全边界、文件上传、语言识别、特征提取、LLM 输出解析、HTTP 报文解析与脱敏、历史记录、修复建议及报告导出的测试。
 
+前端检查：
+
+```powershell
+cd frontend
+npm run typecheck
+npm run test
+npm run build
+```
+
+当前基线：后端 **645 passed**，前端组件测试 **6 passed**。
+
 ## 样例集与评估
 
-`test_samples/` 提供人工标注的 `vulnerable`、`secure` 和 `benign` 样例，当前包含 33 个样例，覆盖多种语言及 SQL 注入、命令注入、XSS、不安全动态执行和不安全反序列化等类别。
+`test_samples/` 提供人工标注的 `vulnerable`、`secure` 和 `benign` 样例：
+
+- 代码样例 **109 个**（风险 50 / 安全 50 / 普通 9），分为 dev 79、test 30
+- HTTP 报文样例 **47 个**（风险 32 / 安全 6 / 普通 9），分为 dev 35、test 12
+- 代码覆盖 9 种语言与五类风险；HTTP 覆盖敏感信息、凭证、CSRF、Content-Type 与三类载荷
+- 标注口径、样例说明与评估匹配规则见 [`test_samples/README.md`](test_samples/README.md)
 
 如需运行真实 LLM 评估，在完成 LLM 配置后执行：
 
 ```powershell
 cd backend
-python -m scripts.evaluate --enable-llm
+python -m scripts.evaluate --split dev --enable-llm
+python -m scripts.evaluate --split test --enable-llm
+python -m scripts.evaluate_http --split test --enable-llm
 ```
 
-评估会将样例发送到配置的模型服务商。2026-12-05 在本地配置的模型上运行过一次完整评估：
+评估会将样例发送到配置的模型服务商。以下是 2026-12-06 在本地配置模型上的结果：
 
 | 样例集 | 划分 | 数量 | P | R | F1 |
 |---|---|---:|---:|---:|---:|
@@ -251,15 +335,21 @@ test 集是后续新增样例，未参与提示词调整。代码 test 第一次
 
 - 代码分析以单份源码文本为输入，不提供跨文件、跨函数的数据流或污点追踪分析。
 - 代码特征提取只提供上下文信息，不独立判断漏洞。
+- 当前只有 LLM 这一路语义分析，没有本地规则、启发式线索或 Semgrep。
 - LLM 结果具有不确定性，可能误报或漏报；`findings` 为空不等于代码安全。
-- HTTP 审计只解析 HTTP/1.x 报文文本，不发送网络请求、不重放请求、不访问目标，也不执行请求 Body。
+- HTTP 审计只解析 HTTP/1.x 报文文本，不发送网络请求、不重放请求、不访问目标，也不执行请求 Body；载荷类发现只表示请求里出现该形态，不代表服务端存在漏洞。
+- 历史记录是只读快照：不保存源码或原始报文，不能从历史重新分析或生成补丁。
 - 候选修复仅供人工审阅，不自动应用补丁、不执行代码。
-- 本项目不提供安全评分，也不替代专业代码审计、渗透测试或上线前安全验证。
+- 不提供安全评分，也不替代专业代码审计、渗透测试或上线前安全验证。
 
 ## 版本与路线
 
-ARGUS 仍在持续开发中。当前重点是完善分析质量评估、补充更多真实且可复现的测试样例、持续改进安全边界与开发文档。功能状态以仓库当前代码为准。
+ARGUS 仍在持续开发中。当前重点是完善分析质量评估、补充更多真实且可复现的测试样例、改进前端可访问性与交互细节，以及持续维护安全边界与文档。功能状态以仓库当前代码为准。
 
 ## License
 
-如需开源分发，请在仓库中补充明确的 LICENSE 文件，并据此注明许可协议。
+本项目采用 [MIT License](LICENSE)。
+
+Copyright (c) 2026 Fresh0077
+
+你可以在 MIT 许可范围内自由使用、修改、分发和再许可，但需保留版权声明与许可声明。
