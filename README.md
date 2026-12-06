@@ -6,8 +6,6 @@
 
 ### 智能代码安全分析与 HTTP 请求审计平台
 
-一个面向开发与安全学习场景的 Web 安全辅助工具：以 LLM 语义分析为核心，结合代码特征上下文，提供候选风险发现、HTTP 请求审计、修复建议和扫描报告管理。
-
 ![React](https://img.shields.io/badge/React-18.3.1-61DAFB?logo=react&logoColor=000000)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9.3-3178C6?logo=typescript&logoColor=ffffff)
 ![Vite](https://img.shields.io/badge/Vite-7.3.7-646CFF?logo=vite&logoColor=ffffff)
@@ -16,6 +14,10 @@
 ![Python](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=ffffff)
 ![SQLite](https://img.shields.io/badge/SQLite-3-003B57?logo=sqlite&logoColor=ffffff)
 ![License](https://img.shields.io/badge/License-MIT-yellow)
+![CI](https://github.com/Fresh0077/argus/actions/workflows/ci.yml/badge.svg)
+![Version](https://img.shields.io/badge/version-0.1.0-blue)
+
+一个面向开发与安全学习场景的 Web 安全辅助工具：以 LLM 语义分析为核心，结合代码特征上下文，提供候选风险发现、HTTP 请求审计、修复建议和扫描报告管理。
 
 </div>
 
@@ -31,6 +33,30 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 平台还提供候选修复建议、差异预览、扫描与请求审计历史，以及 JSON / Markdown 报告导出。
 
 > **定位声明**：ARGUS 是安全分析辅助工具，不是安全证明工具。模型结果可能误报或漏报；未发现问题不代表代码绝对安全。HTTP 请求包审计只分析报文文本，不会重放请求或访问目标服务，因此不属于 DAST，也不能据此确认服务端漏洞。
+
+<details>
+<summary>目录</summary>
+
+- [项目简介](#项目简介)
+- [功能特性](#功能特性)
+- [使用流程](#使用流程)
+- [界面预览](#界面预览)
+- [技术栈](#技术栈)
+- [项目结构](#项目结构)
+- [环境要求](#环境要求)
+- [快速开始](#快速开始)
+- [环境变量](#环境变量)
+- [生产构建](#生产构建)
+- [常见问题](#常见问题)
+- [数据管理](#数据管理)
+- [API 与开发文档](#api-与开发文档)
+- [测试](#测试)
+- [样例集与评估](#样例集与评估)
+- [当前能力边界](#当前能力边界)
+- [版本与路线](#版本与路线)
+- [License](#license)
+
+</details>
 
 ## 功能特性
 
@@ -78,6 +104,38 @@ ARGUS 是一个前后端分离的代码安全分析平台，主要包含两个�
 - 配置限制 CORS 来源；状态变更接口校验 Origin。
 - 对模型输出进行字段、类别、置信度和行号校验；错误响应避免回显源码、密钥和内部异常栈。
 
+## 使用流程
+
+### 源码扫描
+
+1. 粘贴代码或上传单个文件；语言可留空，由后端自动识别。
+2. 点击「开始扫描」，查看概览与代码特征。
+3. 在「候选发现」中按严重程度、漏洞类型筛选，阅读证据与分析器建议。
+4. 需要时生成候选补丁，在差异视图中人工审阅。
+5. 结果保存后，可从「扫描历史」回看或导出 JSON / Markdown 报告。
+
+### HTTP 请求包审计
+
+1. 粘贴 HTTP/1.x 请求报文。
+2. 点击「预览脱敏结果」；预览阶段不会调用 LLM。
+3. 检查并可按需编辑脱敏后的报文。
+4. 点击「确认发送并审计」，后端校验预览指纹后调用模型。
+5. 在审计结果中查看风险信号、严重程度与处置建议，或从历史导出报告。
+
+## 界面预览
+
+### 源码扫描结果
+
+<img src="docs/screenshots/scan-result.png" alt="源码扫描结果：输入区、严重程度统计、候选发现列表与详情" width="880" />
+
+### HTTP 请求包审计
+
+<img src="docs/screenshots/request-audit-preview.png" alt="HTTP 请求审计：脱敏摘要、可编辑预览与发送确认" width="880" />
+
+### 历史记录详情
+
+<img src="docs/screenshots/history-detail.png" alt="历史记录详情：概要与候选发现" width="880" />
+
 ## 技术栈
 
 | 层次 | 技术 | 用途 |
@@ -123,9 +181,11 @@ argus/
 
 ## 环境要求
 
-- Python 3.11 或更高版本
-- Node.js `^20.19.0` 或 `>=22.12.0`
-- npm 10 或更高版本
+- Python 3.11 或更高版本（已验证 3.13.5）
+- Node.js `^20.19.0` 或 `>=22.12.0`（已验证 24.12.0）
+- npm 10 或更高版本（已验证 11.6.2）
+- 现代浏览器：Chrome、Edge 或 Chromium
+- 已验证环境：Windows 11
 
 ## 快速开始
 
@@ -189,6 +249,24 @@ LLM_MODEL=你的模型名称
 
 > **隐私提醒**：启用 LLM 后，代码内容会发送到你配置的第三方模型服务商；HTTP 请求审计则只会在用户确认脱敏预览后发送确认文本。请先确认数据授权与服务商的数据处理政策。不要将 `.env` 或 API Key 提交到 Git 仓库。
 
+### Git Bash 等价命令
+
+```bash
+# 终端 1：后端
+cd backend
+python -m venv .venv
+source .venv/Scripts/activate     # macOS / Linux 使用 .venv/bin/activate
+python -m pip install -r requirements.txt
+cd ..
+cp .env.example .env
+python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
+
+# 终端 2：前端
+cd frontend
+npm install
+npm run dev
+```
+
 ## 环境变量
 
 完整模板见 [`.env.example`](.env.example)。常用配置：
@@ -235,6 +313,14 @@ npm run build
 | 上传被拒绝 | 检查扩展名白名单、文件大小与编码 |
 | 状态变更返回 403 | 浏览器 Origin 不在 `CORS_ALLOW_ORIGINS` 中 |
 | 端口被占用 | 修改 `APP_PORT` 或 Vite 端口，并同步代理配置 |
+
+## 数据管理
+
+- 历史数据库默认位于 `data/argus_history.db`，其中保存扫描与请求审计的元数据、发现和分析器状态；不保存完整源码、原始报文或完整脱敏报文。
+- 关闭历史：在 `.env` 中设置 `HISTORY_ENABLED=false`，重启后端。扫描与审计本身不受影响，但不会再写入新记录。
+- 清空历史：停止后端，删除 `data/argus_history.db` 以及同目录下的 `-wal` / `-shm` 文件，重新启动后端会自动创建空库。
+- 备份：停止后端后复制整个数据库文件即可；运行中直接复制可能漏掉 WAL 中的数据。
+- 历史是只读快照，不能从历史重新分析或生成补丁。
 
 ## API 与开发文档
 
@@ -300,6 +386,8 @@ npm run build
 
 当前基线：后端 **645 passed**，前端组件测试 **6 passed**。
 
+以上检查由 [GitHub Actions](.github/workflows/ci.yml) 在 push 和 Pull Request 时自动执行。
+
 ## 样例集与评估
 
 `test_samples/` 提供人工标注的 `vulnerable`、`secure` 和 `benign` 样例：
@@ -345,6 +433,19 @@ test 集是后续新增样例，未参与提示词调整。代码 test 第一次
 - 不提供安全评分，也不替代专业代码审计、渗透测试或上线前安全验证。
 
 ## 版本与路线
+
+当前版本：**v0.1.0**
+
+| 能力 | 状态 |
+|---|---|
+| 源码扫描、代码特征提取、LLM 语义分析 | 已完成 |
+| HTTP 请求包审计、多层解码、脱敏预览与确认 | 已完成 |
+| 候选修复与 Diff 审阅 | 已完成 |
+| 扫描 / 请求审计历史与 JSON、Markdown 报告 | 已完成 |
+| dev / test 样例评估（代码与 HTTP） | 已完成 |
+| 身份认证、速率限制、公网级防护 | 未实现 |
+| 跨文件 / 跨函数数据流分析 | 未实现 |
+| 自动应用补丁 | 不计划 |
 
 ARGUS 仍在持续开发中。当前重点是完善分析质量评估、补充更多真实且可复现的测试样例、改进前端可访问性与交互细节，以及持续维护安全边界与文档。功能状态以仓库当前代码为准。
 
