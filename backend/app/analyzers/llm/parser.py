@@ -28,9 +28,6 @@ from app.schemas.enums import FindingSource
 from app.schemas.finding import Finding, make_finding_id
 from app.schemas.llm import MAX_LLM_FINDINGS, LlmFinding
 
-#: 说明末尾的限定语，提醒读者这是模型判断而非确认结论。
-_QUALIFIER = "（本条为 LLM 基于所给上下文的判断，仍需人工确认。）"
-
 #: ``description`` 的上限，与 ``Finding.description`` 一致。
 _MAX_DESCRIPTION_CHARS = 4_000
 
@@ -122,7 +119,7 @@ def _convert(item: object, lines: list[str] | tuple[str, ...]) -> Finding | None
         return None
 
     evidence = snippet_of(lines[line_start - 1]) if line_start is not None else ""
-    description = _with_qualifier(parsed.description)
+    description = parsed.description[:_MAX_DESCRIPTION_CHARS]
 
     return Finding(
         id=make_finding_id(
@@ -167,14 +164,6 @@ def _checked_lines(parsed: LlmFinding, line_count: int) -> tuple[int | None, int
         return None, None
 
     return parsed.line_start, line_end
-
-
-def _with_qualifier(description: str) -> str:
-    """在说明末尾追加候选性质限定语，并保证不超过字段上限。"""
-    room = _MAX_DESCRIPTION_CHARS - len(_QUALIFIER)
-    if room <= 0:  # 理论上不会发生；留一个显式分支而不是依赖长度假设
-        return _QUALIFIER[:_MAX_DESCRIPTION_CHARS]
-    return description[:room] + _QUALIFIER
 
 
 def _extract_cwe(value: str | None) -> str | None:

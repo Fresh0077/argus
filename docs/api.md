@@ -413,7 +413,7 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
   "title": "疑似 XSS：外部参数直接拼入 HTML 响应",
   "vulnerability_type": "xss",
   "severity": "medium",
-  "description": "request.args 的 id 参数未经转义拼进返回的 HTML 字符串。（本条为 LLM 基于所给上下文的判断，仍需人工确认。）",
+  "description": "request.args 的 id 参数未经转义拼进返回的 HTML 字符串。",
   "evidence": "return \"Hello \" + uid",
   "line_start": 3,
   "line_end": 3,
@@ -758,8 +758,8 @@ JSON 请求体按规范即为 UTF-8，因此响应中的 `source_encoding` 固�
 
 服务端从可见窗口的起始行提取源码证据。行内截断处之后的字符不参与证据核对。请求审计另外要求模型提供的逐字证据能在所指的可见报文行范围内找到。
 
-`confidence` 是**模型自评**，不是漏洞真实发生的概率。LLM 发现的说明末尾会追加
-"（本条为 LLM 基于所给上下文的判断，仍需人工确认。）"，避免被读成已确认结论。
+`confidence` 是**模型自评**，不是漏洞真实发生的概率。LLM 发现的说明来自模型输出，
+不再追加固定限定语；界面以“候选发现”、风险类型等结构性措辞表达其性质。
 `rule_id` 固定为 `llm.<vulnerability_type>`。
 
 ### 失败与重试

@@ -28,11 +28,6 @@ from app.schemas.http_request import MAX_REQUEST_LLM_FINDINGS, RequestLlmFinding
 
 _CWE_PATTERN = re.compile(r"CWE-\d{1,5}")
 
-_QUALIFIER = (
-    "（本条为 LLM 对脱敏请求报文的判断；请求包审计不能确认服务端漏洞，"
-    "仍需结合服务端代码与人工复核。）"
-)
-
 #: ``Finding.description`` 的上限。
 _MAX_DESCRIPTION_CHARS = 4_000
 
@@ -134,7 +129,7 @@ def _convert(
     line_start, line_end = located
 
     severity = _cap_severity(parsed.vulnerability_type, parsed.severity)
-    description = _with_qualifier(parsed.description)
+    description = parsed.description[:_MAX_DESCRIPTION_CHARS]
 
     return Finding(
         id=make_finding_id(
@@ -245,13 +240,6 @@ def _cap_severity(vulnerability_type: str, severity: Severity) -> Severity:
     }:
         return Severity.MEDIUM if severity in {Severity.HIGH, Severity.CRITICAL} else severity
     return severity
-
-
-def _with_qualifier(description: str) -> str:
-    room = _MAX_DESCRIPTION_CHARS - len(_QUALIFIER)
-    if room <= 0:
-        return _QUALIFIER[:_MAX_DESCRIPTION_CHARS]
-    return description[:room] + _QUALIFIER
 
 
 def _extract_cwe(value: str | None) -> str | None:

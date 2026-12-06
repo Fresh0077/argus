@@ -581,10 +581,11 @@ def test_boolean_line_is_dropped() -> None:
     assert result.dropped == 1
 
 
-def test_description_carries_qualifier() -> None:
+def test_description_has_no_appended_qualifier() -> None:
     finding = _parse([_item()]).findings[0]
     assert finding.description.startswith("外部输入进入系统命令")
-    assert "仍需人工确认" in finding.description
+    assert "本条为 LLM" not in finding.description
+    assert "仍需人工确认" not in finding.description
 
 
 def test_cwe_is_extracted_from_free_text() -> None:

@@ -867,3 +867,49 @@ body {
 .history-tabs--detail > .ant-tabs-nav {
   display: none;
 }
+
+/* 审计摘要：字段化的报文信息 */
+.audit-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+  padding: 0;
+}
+
+.audit-facts__item {
+  min-width: 0;
+}
+
+.audit-facts__item--wide {
+  grid-column: 1 / -1;
+}
+
+.audit-facts__item dt {
+  margin: 0;
+  font-size: 11px;
+  color: var(--argus-muted);
+}
+
+.audit-facts__item dd {
+  margin: 3px 0 0;
+  font-size: 13px;
+  color: var(--argus-ink);
+  font-variant-numeric: tabular-nums;
+  word-break: break-word;
+}
+
+.audit-facts__sub {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--argus-muted);
+  word-break: break-word;
+}
+
+@media (max-width: 520px) {
+  .audit-facts {
+    grid-template-columns: 1fr;
+  }
+}

@@ -7,6 +7,30 @@ import ReportExportButtons from './ReportExportButtons';
 import RequestFindingsView from './RequestFindingsView';
 import SeverityStats from './SeverityStats';
 
+const BODY_KIND_LABELS: Record<string, string> = {
+  none: '无正文',
+  urlencoded: '表单编码',
+  json: 'JSON',
+  multipart: 'multipart',
+  text: '文本',
+};
+
+const REDACTION_SCOPES: Record<string, string> = {
+  header: '请求头',
+  body: '正文',
+  query: '查询参数',
+  path: '路径',
+  url: 'URL',
+  cookie: 'Cookie',
+};
+
+/** 把后端类别标识转成可读文案，例如 header:authorization → 请求头 authorization。 */
+function redactionCategoryLabel(category: string): string {
+  const [scope, name] = category.split(':');
+  const scopeLabel = REDACTION_SCOPES[scope] ?? scope;
+  return name ? `${scopeLabel} ${name}` : scopeLabel;
+}
+
 interface RequestAuditResultPanelProps {
   response: RequestAuditResponse | null;
   /** 预览文本，可手动编辑；编辑后需要重新确认。 */
@@ -75,20 +99,87 @@ export default function RequestAuditResultPanel({
   if (!response) {
     return (
       <Card className="panel-card" title="脱敏预览">
-        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未预览" />
+        <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未脱敏" />
       </Card>
     );
   }
+
+  const queryCount = response.parsed.parameters.filter(
+    (parameter) => parameter.location === 'query',
+  ).length;
+  const bodyCount = response.parsed.parameters.filter(
+    (parameter) => parameter.location === 'body',
+  ).length;
+  const cookieCount = response.parsed.parameters.filter(
+    (parameter) => parameter.location === 'cookie',
+  ).length;
 
   return (
     <Space direction="vertical" size="middle" className="request-audit-result">
       {error ? <Alert type="error" showIcon message={error.title} description={error.message} /> : null}
       <Card className="panel-card" title={response.preview_only ? '初始预览摘要' : '确认稿摘要'}>
-        <Space direction="vertical" size="small">
-          <Typography.Text>{response.parsed.method} · {response.parsed.http_version} · {response.parsed.header_count} 个请求头 · {response.parsed.parameter_count} 个参数 · 正文 {response.parsed.body.kind}</Typography.Text>
-          <Typography.Text>自动脱敏 {response.redaction.redacted_count} 处{response.redaction.categories.length ? `（${response.redaction.categories.join('、')}）` : ''}</Typography.Text>
-          <Typography.Text>{(response.edited || (response.preview_only && previewText !== response.redacted_request)) ? '预览已手动编辑' : '使用自动脱敏预览'}</Typography.Text>
-        </Space>
+        <dl className="audit-facts">
+          <div className="audit-facts__item audit-facts__item--wide">
+            <dt>请求</dt>
+            <dd>
+              <strong>{response.parsed.method}</strong> {response.parsed.target}
+            </dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>协议</dt>
+            <dd>
+              {response.parsed.http_version} · {response.parsed.scheme ?? '未知'}
+            </dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>请求头</dt>
+            <dd>{response.parsed.header_count}</dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>参数</dt>
+            <dd>
+              {response.parsed.parameter_count}
+              <span className="audit-facts__sub">
+                Query {queryCount} · Body {bodyCount} · Cookie{' '}
+                {cookieCount || response.parsed.cookie_count}
+              </span>
+            </dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>正文</dt>
+            <dd>
+              {BODY_KIND_LABELS[response.parsed.body.kind] ?? response.parsed.body.kind}
+              <span className="audit-facts__sub">
+                {response.parsed.body.length} 字节 ·{' '}
+                {response.parsed.body.content_type ?? '无 Content-Type'}
+              </span>
+            </dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>报文行数</dt>
+            <dd>{response.parsed.line_count}</dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>自动脱敏</dt>
+            <dd>
+              {response.redaction.redacted_count} 处
+              <span className="audit-facts__sub">
+                {response.redaction.categories.length
+                  ? response.redaction.categories.map(redactionCategoryLabel).join('、')
+                  : '无需脱敏'}
+              </span>
+            </dd>
+          </div>
+          <div className="audit-facts__item">
+            <dt>确认稿</dt>
+            <dd>
+              {response.edited ||
+              (response.preview_only && previewText !== response.redacted_request)
+                ? '已手动编辑'
+                : '自动脱敏预览'}
+            </dd>
+          </div>
+        </dl>
       </Card>
       <Card
         className="panel-card"
