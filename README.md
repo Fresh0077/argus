@@ -173,6 +173,7 @@ argus/
 │   ├── tests/               # Vitest 组件测试
 │   └── package.json
 ├── docs/                    # 架构、API、安全、评估等文档
+├── scripts/                 # dev.ps1 / dev.sh 一键启动
 ├── test_samples/            # 代码与 HTTP 报文样例（dev / test 划分）
 ├── LICENSE                  # MIT 许可协议
 ├── .env.example             # 后端配置模板
@@ -189,16 +190,55 @@ argus/
 
 ## 快速开始
 
-以下以 Windows PowerShell 为例。后端和前端需要分别启动，并保持两个终端运行。
-
-### 1. 获取项目
+### 最快启动
 
 ```bash
 git clone https://github.com/Fresh0077/argus.git
 cd argus
 ```
 
-### 2. 配置并启动后端
+Windows PowerShell：
+
+```powershell
+.\scripts\dev.ps1
+```
+
+如果 PowerShell 提示执行策略限制，可改用：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\dev.ps1
+```
+
+Git Bash / macOS / Linux：
+
+```bash
+bash scripts/dev.sh
+```
+
+脚本会自动完成：
+
+1. 检查 Python、Node、npm
+2. 首次运行创建 `backend/.venv` 并安装后端依赖
+3. 不存在 `.env` 时从 `.env.example` 复制
+4. 启动后端并等待健康检查
+5. 首次运行安装前端依赖并启动 Vite
+
+启动后访问 <http://localhost:5173>。首次运行需要下载依赖，耗时取决于网络；后续启动会跳过已安装的依赖。
+
+如果 `.env` 里 `LLM_ENABLED=false`，脚本会提示：可以浏览界面与特征提取，但不会产生候选发现。需要完整演示时，按下方「启用 LLM」配置后重启。
+
+### 手动启动（分终端）
+
+以下以 Windows PowerShell 为例。后端和前端需要分别启动，并保持两个终端运行。
+
+#### 1. 获取项目
+
+```bash
+git clone https://github.com/Fresh0077/argus.git
+cd argus
+```
+
+#### 2. 配置并启动后端
 
 ```powershell
 cd backend
@@ -216,7 +256,7 @@ Copy-Item .env.example .env
 python -m uvicorn app.main:app --app-dir backend --reload --host 127.0.0.1 --port 8000
 ```
 
-### 3. 启动前端
+#### 3. 启动前端
 
 在另一个终端中执行：
 
@@ -234,7 +274,7 @@ http://127.0.0.1:5173
 
 开发环境下，Vite 会将 `/api` 请求代理到本地后端 `http://127.0.0.1:8000`。
 
-### 4. 启用 LLM
+#### 4. 启用 LLM
 
 编辑项目根目录的 `.env`，配置以下项目：
 
@@ -249,7 +289,7 @@ LLM_MODEL=你的模型名称
 
 > **隐私提醒**：启用 LLM 后，代码内容会发送到你配置的第三方模型服务商；HTTP 请求审计则只会在用户确认脱敏预览后发送确认文本。请先确认数据授权与服务商的数据处理政策。不要将 `.env` 或 API Key 提交到 Git 仓库。
 
-### Git Bash 等价命令
+#### Git Bash 等价命令
 
 ```bash
 # 终端 1：后端
