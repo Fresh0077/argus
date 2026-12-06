@@ -197,6 +197,37 @@ git clone https://github.com/Fresh0077/argus.git
 cd argus
 ```
 
+### 配置 LLM（推荐）
+
+LLM 是产生候选发现的唯一分析路径。不配置也能启动，但只能看到界面与代码特征提取。
+
+先复制配置模板：
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Git Bash / macOS / Linux：
+
+```bash
+cp .env.example .env
+```
+
+编辑项目根目录的 `.env`：
+
+```dotenv
+LLM_ENABLED=true
+LLM_BASE_URL=https://你的模型服务地址/v1
+LLM_API_KEY=你的_API_Key
+LLM_MODEL=你的模型名称
+```
+
+保存后无需在此步骤启动服务；下一步的启动脚本会读取该配置。前端没有 LLM 开关，是否调用只取决于 `.env`。
+
+> 真实密钥只写在本地 `.env`，该文件已被 `.gitignore` 忽略；不要写进 README、源码或提交历史。
+
+### 启动
+
 Windows PowerShell：
 
 ```powershell
