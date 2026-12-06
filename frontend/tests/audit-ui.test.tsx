@@ -117,6 +117,28 @@ it('can reopen history while a closed detail request is still settling', async (
   expect(screen.queryByText('返回列表')).toBeNull();
 }, 15000);
 
+it('returns to the source tab after closing a scan detail', async () => {
+  vi.mocked(api.checkHealth).mockResolvedValue({ status: 'ok', service: 'ARGUS', version: 'test', environment: 'test' });
+  const item: HistoryItem = {
+    scan_id: 'b'.repeat(32), filename: 'sample.py', language: 'python', status: 'partial',
+    created_at: '2026-01-01T00:00:00Z', duration_ms: 2, source_encoding: null,
+    total_findings: 0, severity_counts: counts, source_counts: {},
+  };
+  vi.mocked(api.listHistory).mockResolvedValue({
+    enabled: true, total: 1, page: 1, page_size: 20, total_pages: 1, items: [item],
+  });
+  vi.mocked(api.getHistory).mockResolvedValue({ ...item, findings: [], analyzer_status: [] });
+
+  render(<ConfigProvider theme={{ token: { motion: false } }}><AntApp><AppHeader /></AntApp></ConfigProvider>);
+  fireEvent.click(screen.getByRole('button', { name: /扫描历史/ }));
+  fireEvent.click((await screen.findAllByText(/^详\s*情$/))[0]);
+  await screen.findByText('返回列表');
+  fireEvent.click(screen.getByRole('button', { name: /返回列表/ }));
+  await waitFor(() => {
+    expect(screen.getByRole('tab', { name: '源码扫描', selected: true })).toBeTruthy();
+  });
+}, 15000);
+
 it('shows diff hunk locations in original document coordinates', () => {
   const { container } = render(<RepairDiffView
     diff={'--- original\n+++ patch\n@@ -1 +1 @@\n-old\n+new'} excerptStart={37} />);

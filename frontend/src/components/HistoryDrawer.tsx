@@ -1,34 +1,18 @@
-import {
-  ArrowLeftOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
+import { ReloadOutlined } from '@ant-design/icons';
 import {
   Alert,
   App as AntdApp,
   Button,
   Card,
-  Descriptions,
   Drawer,
-  Empty,
-  Pagination,
-  Popconfirm,
   Space,
-  Spin,
-  Table,
   Tabs,
   Tag,
   Typography,
 } from 'antd';
 import type { DescriptionsProps, TableProps } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  SEVERITY_ORDER,
-  languageLabel,
-  scanStatusMeta,
-  severityMeta,
-} from '../constants/labels';
+import { languageLabel, scanStatusMeta } from '../constants/labels';
 import {
   ApiError,
   deleteHistory,
@@ -37,13 +21,15 @@ import {
 } from '../services/apiClient';
 import type { HistoryDetail, HistoryItem } from '../types/history';
 import { formatDateTime, formatDuration } from '../utils/format';
-import FindingExplorer from './FindingExplorer';
-import AnalyzerStatusList from './AnalyzerStatusList';
-import ReportExportButtons from './ReportExportButtons';
+import HistoryDetailShell from './HistoryDetailShell';
+import HistoryFindingCount from './HistoryFindingCount';
+import HistoryRowActions from './HistoryRowActions';
+import HistoryTableShell from './HistoryTableShell';
 import RequestHistoryPanel from './RequestHistoryPanel';
-import SeverityStats from './SeverityStats';
 
 const PAGE_SIZE = 10;
+
+type HistoryTab = 'scan' | 'request';
 
 function historyErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -52,61 +38,6 @@ function historyErrorMessage(error: unknown): string {
     return error.message;
   }
   return '读取扫描历史失败，请稍后重试。';
-}
-
-/** 列表中的发现数量，附各等级的非零计数。 */
-function FindingCount({ item }: { item: HistoryItem }) {
-  if (item.total_findings === 0) {
-    return <Typography.Text type="secondary">0 条</Typography.Text>;
-  }
-
-  return (
-    <Space size={[4, 4]} wrap>
-      <Typography.Text>{item.total_findings} 条</Typography.Text>
-      {SEVERITY_ORDER.filter((severity) => item.severity_counts[severity] > 0).map(
-        (severity) => {
-          const meta = severityMeta(severity);
-          return (
-            <Tag key={severity} color={meta.color}>
-              {meta.label} {item.severity_counts[severity]}
-            </Tag>
-          );
-        },
-      )}
-    </Space>
-  );
-}
-
-/** 表格与移动端卡片共用的操作按钮。 */
-function renderActions(
-  item: HistoryItem,
-  onView: (item: HistoryItem) => void,
-  onDelete: (item: HistoryItem) => Promise<void>,
-) {
-  return (
-    <Space size={0}>
-      <Button
-        size="small"
-        type="link"
-        icon={<EyeOutlined />}
-        onClick={() => onView(item)}
-      >
-        详情
-      </Button>
-      <Popconfirm
-        title="删除这条扫描历史？"
-        description="删除后无法通过界面恢复。"
-        okText="删除"
-        cancelText="取消"
-        okButtonProps={{ danger: true }}
-        onConfirm={() => onDelete(item)}
-      >
-        <Button size="small" type="link" danger icon={<DeleteOutlined />}>
-          删除
-        </Button>
-      </Popconfirm>
-    </Space>
-  );
 }
 
 /**
@@ -122,15 +53,20 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [enabled, setEnabled] = useState(true);
+  // 列表标签页由外层控制：详情页返回时必须回到进入前的模块。
+  const [activeTab, setActiveTab] = useState<HistoryTab>('scan');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [detail, setDetail] = useState<HistoryDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailError, setDetailError] = useState<string | null>(null);
+  const [requestDetailOpen, setRequestDetailOpen] = useState(false);
+  const [refreshToken, setRefreshToken] = useState(0);
 
   const listRequestRef = useRef<AbortController | null>(null);
   const detailRequestRef = useRef<AbortController | null>(null);
+  const lastRefreshRef = useRef(refreshToken);
 
   const loadPage = useCallback(async (targetPage: number) => {
     listRequestRef.current?.abort();
@@ -180,7 +116,18 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
     };
   }, [open, loadPage]);
 
+  useEffect(() => {
+    if (lastRefreshRef.current === refreshToken) {
+      return;
+    }
+    lastRefreshRef.current = refreshToken;
+    if (open && !detail && activeTab === 'scan') {
+      void loadPage(page);
+    }
+  }, [refreshToken, open, detail, activeTab, page, loadPage]);
+
   const handleView = async (item: HistoryItem) => {
+    setActiveTab('scan');
     detailRequestRef.current?.abort();
     const controller = new AbortController();
     detailRequestRef.current = controller;
@@ -258,20 +205,60 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
       title: '候选发现',
       dataIndex: 'total_findings',
       width: 200,
-      render: (_value, item) => <FindingCount item={item} />,
+      render: (_value, item) => (
+        <HistoryFindingCount total={item.total_findings} counts={item.severity_counts} />
+      ),
     },
     {
       title: '操作',
       key: 'actions',
       width: 150,
-      render: (_value, item) =>
-        renderActions(item, (target) => void handleView(target), handleDelete),
+      render: (_value, item) => (
+        <HistoryRowActions
+          onView={() => {
+            void handleView(item);
+          }}
+          onDelete={() => handleDelete(item)}
+          deleteTitle="删除这条扫描历史？"
+          deleteDescription="删除后无法通过界面恢复。"
+        />
+      ),
     },
   ];
 
+  const renderCard = (item: HistoryItem) => {
+    const statusMeta = scanStatusMeta(item.status);
+    return (
+      <Card size="small" className="history-card">
+        <div className="history-card__head">
+          <Typography.Text strong ellipsis className="history-card__filename">
+            {item.filename ?? '未提供文件名'}
+          </Typography.Text>
+          <Tag color={statusMeta.color}>{statusMeta.label}</Tag>
+        </div>
+        <Typography.Text type="secondary" className="history-card__meta">
+          {formatDateTime(item.created_at)} · {languageLabel(item.language)}
+        </Typography.Text>
+        <div className="history-card__findings">
+          <HistoryFindingCount total={item.total_findings} counts={item.severity_counts} />
+        </div>
+        <div className="history-card__actions">
+          <HistoryRowActions
+            onView={() => {
+              void handleView(item);
+            }}
+            onDelete={() => handleDelete(item)}
+            deleteTitle="删除这条扫描历史？"
+            deleteDescription="删除后无法通过界面恢复。"
+          />
+        </div>
+      </Card>
+    );
+  };
+
   const renderDetail = (record: HistoryDetail) => {
     const statusMeta = scanStatusMeta(record.status);
-    const itemsForDescriptions: DescriptionsProps['items'] = [
+    const metadata: DescriptionsProps['items'] = [
       {
         key: 'created_at',
         label: '扫描时间',
@@ -319,50 +306,19 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
     ];
 
     return (
-      <Tabs
-        className="history-detail__tabs"
-        defaultActiveKey={record.findings.length > 0 ? 'findings' : 'overview'}
-        items={[
-          {
-            key: 'overview',
-            label: '概要',
-            children: (
-              <Space direction="vertical" size="middle" className="history-detail">
-                <Descriptions
-                  items={itemsForDescriptions}
-                  size="small"
-                  bordered
-                  column={{ xs: 1, sm: 2 }}
-                />
-                <AnalyzerStatusList statuses={record.analyzer_status} />
-                <SeverityStats counts={record.severity_counts} />
-                <Typography.Paragraph type="secondary" className="history-detail__note">
-                  该结果是扫描当时的快照。
-                </Typography.Paragraph>
-              </Space>
-            ),
-          },
-          {
-            key: 'findings',
-            label: `发现 ${record.total_findings}`,
-            children:
-              record.findings.length > 0 ? (
-                <FindingExplorer findings={record.findings} allowRepair={false} />
-              ) : (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="该次扫描没有记录到候选发现"
-                >
-                  <Typography.Paragraph
-                    type="secondary"
-                    className="history-detail__empty-hint"
-                  >
-                    可结合分析器状态判断本次覆盖范围。
-                  </Typography.Paragraph>
-                </Empty>
-              ),
-          },
-        ]}
+      <HistoryDetailShell
+        recordId={record.scan_id}
+        exportKind="scan"
+        metadata={metadata}
+        severityCounts={record.severity_counts}
+        analyzerStatuses={record.analyzer_status}
+        findings={record.findings}
+        emptyFindingsText="该次扫描没有记录到候选发现"
+        note="该结果是扫描当时的快照。"
+        onBack={() => {
+          setDetail(null);
+          setDetailError(null);
+        }}
       />
     );
   };
@@ -371,7 +327,6 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
     renderDetail(detail)
   ) : detailLoading ? (
     <div className="history-loading" role="status" aria-live="polite">
-      <Spin />
       <Typography.Text type="secondary">正在读取历史详情…</Typography.Text>
     </div>
   ) : detailError ? (
@@ -388,121 +343,70 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
     />
   ) : (
     <Tabs
-      defaultActiveKey="scan"
+      key="history-list"
+      className={
+        requestDetailOpen && activeTab === 'request'
+          ? 'history-tabs history-tabs--detail'
+          : 'history-tabs'
+      }
+      activeKey={activeTab}
+      onChange={(key) => setActiveTab(key as HistoryTab)}
       items={[
         {
           key: 'scan',
           label: '源码扫描',
           children: (
-        <>
-      {!enabled ? (
-        <Alert
-          type="warning"
-          showIcon
-          message="扫描历史功能未启用"
-          description="服务端配置 HISTORY_ENABLED=false，历史功能当前不可用。"
-        />
-      ) : null}
-      {error ? (
-        <Alert
-          type="error"
-          showIcon
-          message="无法读取扫描历史"
-          description={error}
-          action={
-            <Button size="small" onClick={() => void loadPage(page)}>
-              重试
-            </Button>
-          }
-        />
-      ) : enabled ? (
-        <>
-          <Table<HistoryItem>
-            className="history-table"
-            rowKey="scan_id"
-            size="small"
-            loading={loading}
-            columns={columns}
-            dataSource={items}
-            scroll={{ x: 760 }}
-            pagination={{
-              current: page,
-              pageSize: PAGE_SIZE,
-              total,
-              showSizeChanger: false,
-              showTotal: (count) => `共 ${count} 条`,
-              onChange: (nextPage) => {
-                void loadPage(nextPage);
-              },
-            }}
-            locale={{
-              emptyText: (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="还没有扫描历史。完成一次扫描后，这里会出现记录。"
-                />
-              ),
-            }}
-          />
-
-          <Spin spinning={loading}>
-            <div className="history-cards">
-              {items.length > 0 ? (
-                items.map((item) => {
-                  const statusMeta = scanStatusMeta(item.status);
-                  return (
-                    <Card key={item.scan_id} size="small" className="history-card">
-                      <div className="history-card__head">
-                        <Typography.Text strong ellipsis className="history-card__filename">
-                          {item.filename ?? '未提供文件名'}
-                        </Typography.Text>
-                        <Tag color={statusMeta.color}>{statusMeta.label}</Tag>
-                      </div>
-                      <Typography.Text type="secondary" className="history-card__meta">
-                        {formatDateTime(item.created_at)} · {languageLabel(item.language)}
-                      </Typography.Text>
-                      <div className="history-card__findings">
-                        <FindingCount item={item} />
-                      </div>
-                      <div className="history-card__actions">
-                        {renderActions(
-                          item,
-                          (target) => void handleView(target),
-                          handleDelete,
-                        )}
-                      </div>
-                    </Card>
-                  );
-                })
-              ) : (
-                <Empty
-                  image={Empty.PRESENTED_IMAGE_SIMPLE}
-                  description="还没有扫描历史。完成一次扫描后，这里会出现记录。"
-                />
-              )}
-              {total > 0 ? (
-                <Pagination
-                  size="small"
-                  current={page}
-                  pageSize={PAGE_SIZE}
-                  total={total}
-                  showSizeChanger={false}
-                  onChange={(nextPage) => {
-                    void loadPage(nextPage);
-                  }}
+            <>
+              {!enabled ? (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message="扫描历史功能未启用"
+                  description="服务端配置 HISTORY_ENABLED=false，历史功能当前不可用。"
                 />
               ) : null}
-            </div>
-          </Spin>
-        </>
-      ) : null}
-        </>
+              {error ? (
+                <Alert
+                  type="error"
+                  showIcon
+                  message="无法读取扫描历史"
+                  description={error}
+                  action={
+                    <Button size="small" onClick={() => void loadPage(page)}>
+                      重试
+                    </Button>
+                  }
+                />
+              ) : enabled ? (
+                <HistoryTableShell<HistoryItem>
+                  items={items}
+                  loading={loading}
+                  getKey={(item) => item.scan_id}
+                  columns={columns}
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={total}
+                  onPageChange={(nextPage) => {
+                    void loadPage(nextPage);
+                  }}
+                  renderCard={renderCard}
+                  emptyText="还没有扫描历史。完成一次扫描后，这里会出现记录。"
+                />
+              ) : null}
+            </>
           ),
         },
         {
           key: 'request',
           label: '请求审计',
-          children: <RequestHistoryPanel />,
+          children: (
+            <RequestHistoryPanel
+              key={open ? 'request-open' : 'request-closed'}
+              refreshToken={refreshToken}
+              active={activeTab === 'request'}
+              onDetailChange={setRequestDetailOpen}
+            />
+          ),
         },
       ]}
     />
@@ -510,35 +414,20 @@ export default function HistoryDrawer({ open, onClose }: { open: boolean; onClos
 
   return (
     <Drawer
-      title={detail ? '历史详情' : '历史记录'}
+      title="历史记录"
       open={open}
       width="min(1080px, 96vw)"
       onClose={onClose}
       extra={
-        detail ? (
-          <Space wrap>
-            <ReportExportButtons scanId={detail.scan_id} />
-            <Button
-              size="small"
-              icon={<ArrowLeftOutlined />}
-              onClick={() => {
-                setDetail(null);
-                setDetailError(null);
-              }}
-            >
-              返回列表
-            </Button>
-          </Space>
-        ) : (
+        !detail && !requestDetailOpen ? (
           <Button
             size="small"
             icon={<ReloadOutlined />}
-            onClick={() => void loadPage(page)}
-            disabled={!enabled || loading}
+            onClick={() => setRefreshToken((token) => token + 1)}
           >
             刷新
           </Button>
-        )
+        ) : null
       }
     >
       {body}

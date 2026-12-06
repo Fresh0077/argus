@@ -826,3 +826,44 @@ body {
     gap: var(--argus-space-3);
   }
 }
+
+
+/* ---------- 历史记录：共用外壳 ---------- */
+
+.history-list {
+  width: 100%;
+}
+
+.history-list__toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
+.history-card-slot {
+  min-width: 0;
+}
+
+.history-detail__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 6px;
+}
+
+.history-detail__overview {
+  width: 100%;
+}
+
+@media (max-width: 768px) {
+  .history-detail__actions {
+    justify-content: flex-start;
+  }
+}
+
+
+.history-tabs--detail > .ant-tabs-nav {
+  display: none;
+}

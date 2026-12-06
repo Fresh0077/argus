@@ -47,6 +47,8 @@ interface FindingExplorerProps {
   repairUnavailableReason?: string;
   /** 历史详情没有源代码，直接隐藏补丁入口，而不是显示一个不可用按钮。 */
   allowRepair?: boolean;
+  /** 类型字段的展示名；请求包审计历史使用“风险类型”。 */
+  typeLabel?: string;
 }
 
 /** 候选发现的筛选、排序与列表/详情联动。 */
@@ -55,6 +57,7 @@ export default function FindingExplorer({
   repairContext = null,
   repairUnavailableReason,
   allowRepair = true,
+  typeLabel,
 }: FindingExplorerProps) {
   const [filters, setFilters] = useState<FindingFilterState>(EMPTY_FINDING_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -120,6 +123,7 @@ export default function FindingExplorer({
                 finding={selectedFinding}
                 repairContext={repairContext}
                 repairUnavailableReason={repairUnavailableReason}
+                typeLabel={typeLabel}
                 onGenerateRepair={allowRepair ? repair.generate : undefined}
               />
             ) : null}

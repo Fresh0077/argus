@@ -1,21 +1,4 @@
-import {
-  ArrowLeftOutlined,
-  DeleteOutlined,
-  EyeOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons';
-import {
-  Alert,
-  App as AntdApp,
-  Button,
-  Descriptions,
-  Empty,
-  Popconfirm,
-  Space,
-  Table,
-  Tag,
-  Typography,
-} from 'antd';
+import { Alert, App as AntdApp, Button, Card, Space, Tag, Typography } from 'antd';
 import type { DescriptionsProps, TableProps } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { scanStatusMeta } from '../constants/labels';
@@ -30,10 +13,10 @@ import type {
   RequestHistoryItem,
 } from '../types/requestHistory';
 import { formatDateTime, formatDuration, formatModelCoverage } from '../utils/format';
-import AnalyzerStatusList from './AnalyzerStatusList';
-import ReportExportButtons from './ReportExportButtons';
-import RequestFindingsView from './RequestFindingsView';
-import SeverityStats from './SeverityStats';
+import HistoryDetailShell from './HistoryDetailShell';
+import HistoryFindingCount from './HistoryFindingCount';
+import HistoryRowActions from './HistoryRowActions';
+import HistoryTableShell from './HistoryTableShell';
 
 const PAGE_SIZE = 10;
 
@@ -47,10 +30,23 @@ function errorMessage(error: unknown): string {
 /**
  * 请求审计历史：列表与详情。
  *
- * 只展示历史中保存的元数据与发现；历史不包含原始报文或完整脱敏报文，
- * 因此不能从这里重新审计，也不能生成候选补丁。
+ * 与源码扫描共用历史列表和详情外壳；数据、列定义与元数据在这里适配。
+ * 历史不包含原始报文或完整脱敏报文，因此不能从这里重新审计。
  */
-export default function RequestHistoryPanel() {
+interface RequestHistoryPanelProps {
+  /** 抽屉顶部刷新按钮的计数；递增时重新加载当前页。 */
+  refreshToken?: number;
+  /** 当前模块是否激活；未激活时不响应顶部刷新。 */
+  active?: boolean;
+  /** 通知外层当前是否处于详情页，用于隐藏模块标签与刷新按钮。 */
+  onDetailChange?: (open: boolean) => void;
+}
+
+export default function RequestHistoryPanel({
+  refreshToken = 0,
+  active = true,
+  onDetailChange,
+}: RequestHistoryPanelProps) {
   const { message } = AntdApp.useApp();
 
   const [items, setItems] = useState<RequestHistoryItem[]>([]);
@@ -66,6 +62,7 @@ export default function RequestHistoryPanel() {
 
   const listRef = useRef<AbortController | null>(null);
   const detailRef = useRef<AbortController | null>(null);
+  const lastRefreshRef = useRef(refreshToken);
 
   useEffect(
     () => () => {
@@ -116,6 +113,22 @@ export default function RequestHistoryPanel() {
       detailRef.current?.abort();
     };
   }, [loadPage]);
+
+  useEffect(() => {
+    onDetailChange?.(detail !== null);
+  }, [detail, onDetailChange]);
+
+  useEffect(() => () => onDetailChange?.(false), [onDetailChange]);
+
+  useEffect(() => {
+    if (lastRefreshRef.current === refreshToken) {
+      return;
+    }
+    lastRefreshRef.current = refreshToken;
+    if (active && !detail) {
+      void loadPage(page);
+    }
+  }, [refreshToken, active, detail, page, loadPage]);
 
   const handleView = async (item: RequestHistoryItem) => {
     detailRef.current?.abort();
@@ -172,7 +185,7 @@ export default function RequestHistoryPanel() {
           <Typography.Text ellipsis style={{ maxWidth: 260 }}>
             {item.method} {item.path}
           </Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+          <Typography.Text type="secondary" className="history-table__language">
             {item.scheme ? `${item.scheme} · ` : ''}
             {item.http_version}
           </Typography.Text>
@@ -191,45 +204,62 @@ export default function RequestHistoryPanel() {
     {
       title: '候选发现',
       dataIndex: 'total_findings',
-      width: 100,
-      render: (value: number) => `${value} 条`,
+      width: 200,
+      render: (_value, item) => (
+        <HistoryFindingCount total={item.total_findings} counts={item.severity_counts} />
+      ),
     },
     {
       title: '操作',
       key: 'actions',
       width: 150,
       render: (_value, item) => (
-        <Space size={0}>
-          <Button
-            size="small"
-            type="link"
-            icon={<EyeOutlined />}
-            onClick={() => {
-              void handleView(item);
-            }}
-          >
-            详情
-          </Button>
-          <Popconfirm
-            title="删除这条请求审计历史？"
-            description="删除后无法通过界面恢复。"
-            okText="删除"
-            cancelText="取消"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => handleDelete(item)}
-          >
-            <Button size="small" type="link" danger icon={<DeleteOutlined />}>
-              删除
-            </Button>
-          </Popconfirm>
-        </Space>
+        <HistoryRowActions
+          onView={() => {
+            void handleView(item);
+          }}
+          onDelete={() => handleDelete(item)}
+          deleteTitle="删除这条请求审计历史？"
+          deleteDescription="删除后无法通过界面恢复。"
+        />
       ),
     },
   ];
 
+  const renderCard = (item: RequestHistoryItem) => {
+    const statusMeta = scanStatusMeta(item.status);
+    return (
+      <Card size="small" className="history-card">
+        <div className="history-card__head">
+          <Typography.Text strong ellipsis className="history-card__filename">
+            {item.method} {item.path}
+          </Typography.Text>
+          <Tag color={statusMeta.color}>{statusMeta.label}</Tag>
+        </div>
+        <Typography.Text type="secondary" className="history-card__meta">
+          {formatDateTime(item.created_at)}
+          {item.scheme ? ` · ${item.scheme}` : ''} · {item.http_version}
+        </Typography.Text>
+        <div className="history-card__findings">
+          <HistoryFindingCount total={item.total_findings} counts={item.severity_counts} />
+        </div>
+        <div className="history-card__actions">
+          <HistoryRowActions
+            onView={() => {
+              void handleView(item);
+            }}
+            onDelete={() => handleDelete(item)}
+            deleteTitle="删除这条请求审计历史？"
+            deleteDescription="删除后无法通过界面恢复。"
+          />
+        </div>
+      </Card>
+    );
+  };
+
   if (detail) {
     const statusMeta = scanStatusMeta(detail.status);
-    const descriptions: DescriptionsProps['items'] = [
+    const metadata: DescriptionsProps['items'] = [
       { key: 'created', label: '审计时间', children: formatDateTime(detail.created_at) },
       {
         key: 'id',
@@ -277,27 +307,21 @@ export default function RequestHistoryPanel() {
     ];
 
     return (
-      <Space direction="vertical" size="middle" className="history-detail">
-        <Space wrap>
-          <ReportExportButtons scanId={detail.audit_id} kind="request" />
-          <Button
-            size="small"
-            icon={<ArrowLeftOutlined />}
-            onClick={() => {
-              setDetail(null);
-              setDetailError(null);
-            }}
-          >
-            返回列表
-          </Button>
-        </Space>
-        <Descriptions items={descriptions} size="small" bordered column={{ xs: 1, sm: 2 }} />
-        <SeverityStats counts={detail.severity_counts} />
-        {detail.analyzer_status.length > 0 ? (
-          <AnalyzerStatusList statuses={detail.analyzer_status} />
-        ) : null}
-        <RequestFindingsView findings={detail.findings} repairContext={null} />
-      </Space>
+      <HistoryDetailShell
+        recordId={detail.audit_id}
+        exportKind="request"
+        metadata={metadata}
+        severityCounts={detail.severity_counts}
+        analyzerStatuses={detail.analyzer_status}
+        findings={detail.findings}
+        typeLabel="风险类型"
+        emptyFindingsText="该次审计没有记录到候选发现"
+        note="历史只保存元数据与发现，不包含原始报文或完整脱敏报文。"
+        onBack={() => {
+          setDetail(null);
+          setDetailError(null);
+        }}
+      />
     );
   }
 
@@ -353,41 +377,19 @@ export default function RequestHistoryPanel() {
   }
 
   return (
-    <Space direction="vertical" size="small" style={{ width: '100%' }}>
-      <Button
-        size="small"
-        icon={<ReloadOutlined />}
-        onClick={() => void loadPage(page)}
-        disabled={loading}
-      >
-        刷新
-      </Button>
-      <Table<RequestHistoryItem>
-        rowKey="audit_id"
-        size="small"
-        loading={loading}
-        columns={columns}
-        dataSource={items}
-        scroll={{ x: 760 }}
-        pagination={{
-          current: page,
-          pageSize: PAGE_SIZE,
-          total,
-          showSizeChanger: false,
-          showTotal: (count) => `共 ${count} 条`,
-          onChange: (nextPage) => {
-            void loadPage(nextPage);
-          },
-        }}
-        locale={{
-          emptyText: (
-            <Empty
-              image={Empty.PRESENTED_IMAGE_SIMPLE}
-              description="还没有请求审计历史。完成一次正式审计后，这里会出现记录。"
-            />
-          ),
-        }}
-      />
-    </Space>
+    <HistoryTableShell<RequestHistoryItem>
+      items={items}
+      loading={loading}
+      getKey={(item) => item.audit_id}
+      columns={columns}
+      page={page}
+      pageSize={PAGE_SIZE}
+      total={total}
+      onPageChange={(nextPage) => {
+        void loadPage(nextPage);
+      }}
+      renderCard={renderCard}
+      emptyText="还没有请求审计历史。完成一次正式审计后，这里会出现记录。"
+    />
   );
 }
