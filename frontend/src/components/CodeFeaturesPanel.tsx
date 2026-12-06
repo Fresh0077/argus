@@ -24,7 +24,7 @@ export default function CodeFeaturesPanel({
     return (
       <section className="code-features">
         <header className="code-features__header">
-          <Typography.Title level={5}>代码特征</Typography.Title>
+          <Typography.Title level={4}>代码特征</Typography.Title>
         </header>
         <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="未执行特征提取" />
       </section>
@@ -38,7 +38,7 @@ export default function CodeFeaturesPanel({
   return (
     <section className="code-features">
       <header className="code-features__header">
-        <Typography.Title level={5}>代码特征</Typography.Title>
+        <Typography.Title level={4}>代码特征</Typography.Title>
         <Tag color="default">本地提取</Tag>
       </header>
       <Space direction="vertical" size="middle" className="code-features__body">

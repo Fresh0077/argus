@@ -248,6 +248,9 @@ export default function ScanPage() {
 
   return (
     <div className="workspace">
+      <h2 className="visually-hidden">
+        {workspace === 'code' ? '源码安全扫描' : 'HTTP 请求包审计'}
+      </h2>
       <div className="workspace__switch">
         <Segmented
           options={[

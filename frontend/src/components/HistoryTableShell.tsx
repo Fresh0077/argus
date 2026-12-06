@@ -1,6 +1,21 @@
 import { Empty, Pagination, Spin, Table } from 'antd';
-import type { TableProps } from 'antd';
-import type { ReactNode } from 'react';
+import type { PaginationProps, TableProps } from 'antd';
+import { cloneElement, isValidElement } from 'react';
+import type { ReactElement, ReactNode } from 'react';
+
+/** 给分页的上/下一页补上可访问名称。 */
+const renderPaginationItem: PaginationProps['itemRender'] = (_page, type, original) => {
+  if (type !== 'prev' && type !== 'next') {
+    return original;
+  }
+  const label = type === 'prev' ? '上一页' : '下一页';
+  return isValidElement(original)
+    ? cloneElement(original as ReactElement<{ 'aria-label'?: string; title?: string }>, {
+        'aria-label': label,
+        title: label,
+      })
+    : original;
+};
 
 interface HistoryTableShellProps<T> {
   items: T[];
@@ -49,6 +64,7 @@ export default function HistoryTableShell<T>({
           showSizeChanger: false,
           showTotal: (count) => `共 ${count} 条`,
           onChange: onPageChange,
+          itemRender: renderPaginationItem,
         }}
         locale={{
           emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={emptyText} />,
@@ -74,6 +90,7 @@ export default function HistoryTableShell<T>({
               total={total}
               showSizeChanger={false}
               onChange={onPageChange}
+              itemRender={renderPaginationItem}
             />
           ) : null}
         </div>

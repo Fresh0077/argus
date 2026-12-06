@@ -5,8 +5,11 @@ import ScanPage from './pages/ScanPage';
 export default function App() {
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">
+        跳到主要内容
+      </a>
       <AppHeader />
-      <main className="app-main">
+      <main id="main-content" className="app-main" tabIndex={-1}>
         <ScanPage />
       </main>
     </div>

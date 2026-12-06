@@ -6,6 +6,11 @@ import 'antd/dist/reset.css';
 import './styles/global.css';
 import App from './App';
 
+// 颜色以 global.css 的变量为唯一来源，避免品牌色在两处漂移。
+const rootStyles = getComputedStyle(document.documentElement);
+const color = (name: string, fallback: string): string =>
+  rootStyles.getPropertyValue(name).trim() || fallback;
+
 const rootElement = document.getElementById('root');
 if (!rootElement) {
   throw new Error('页面缺少 #root 挂载点');
@@ -17,12 +22,12 @@ createRoot(rootElement).render(
       locale={zhCN}
       theme={{
         token: {
-          colorPrimary: '#1668dc',
-          colorInfo: '#1668dc',
-          colorBgLayout: '#f3f5f9',
-          colorBorderSecondary: '#e3e8ef',
-          colorText: '#16202e',
-          colorTextSecondary: '#5b6b7f',
+          colorPrimary: color('--argus-accent', '#1668dc'),
+          colorInfo: color('--argus-accent', '#1668dc'),
+          colorBgLayout: color('--argus-bg', '#f3f5f9'),
+          colorBorderSecondary: color('--argus-border', '#e3e8ef'),
+          colorText: color('--argus-ink', '#16202e'),
+          colorTextSecondary: color('--argus-muted', '#5b6b7f'),
           borderRadius: 8,
           fontSize: 14,
           fontFamily:
@@ -46,13 +51,13 @@ createRoot(rootElement).render(
             horizontalItemPadding: '10px 0',
           },
           Table: {
-            headerBg: '#f8fafc',
-            headerColor: '#16202e',
-            headerSplitColor: '#e3e8ef',
+            headerBg: color('--argus-surface-muted', '#f8fafc'),
+            headerColor: color('--argus-ink', '#16202e'),
+            headerSplitColor: color('--argus-border', '#e3e8ef'),
           },
           Tag: {
-            defaultBg: '#f6f8fa',
-            defaultColor: '#16202e',
+            defaultBg: color('--argus-surface-subtle', '#f6f8fa'),
+            defaultColor: color('--argus-ink', '#16202e'),
           },
         },
       }}

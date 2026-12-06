@@ -6,7 +6,7 @@
   --argus-surface-muted: #f8fafc;
   --argus-ink: #16202e;
   --argus-muted: #5b6b7f;
-  --argus-muted-light: #98a6b8;
+  --argus-muted-light: #667085;
   --argus-border: #e3e8ef;
   --argus-header: #0c1626;
   --argus-header-border: #1c2b42;
@@ -911,5 +911,79 @@ body {
 @media (max-width: 520px) {
   .audit-facts {
     grid-template-columns: 1fr;
+  }
+}
+
+
+/* ---------- 键盘焦点与动效偏好 ---------- */
+
+:where(button, a, [role='button'], input, textarea, select):focus-visible {
+  outline: 2px solid var(--argus-accent) !important;
+  outline-offset: 2px;
+}
+
+.app-header :focus-visible {
+  outline-color: #ffffff !important;
+}
+
+.skip-link {
+  position: absolute;
+  top: -48px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 14px;
+  color: var(--argus-ink);
+  background: var(--argus-surface);
+  border: 1px solid var(--argus-border);
+  border-radius: var(--argus-radius-sm);
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.16);
+}
+
+.skip-link:focus {
+  top: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .ant-btn,
+  .ant-tabs-tab,
+  .ant-segmented-item,
+  .finding-item,
+  .history-card,
+  .panel-card {
+    transition: none !important;
+  }
+
+  .ant-drawer,
+  .ant-drawer-mask,
+  .ant-modal,
+  .ant-tabs-content,
+  .ant-collapse-content {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .history-card .ant-btn-sm,
+  .ant-drawer .ant-btn-sm {
+    min-height: 32px;
+    padding-inline: 12px;
+  }
+
+  .ant-pagination .ant-pagination-item,
+  .ant-pagination .ant-pagination-prev,
+  .ant-pagination .ant-pagination-next {
+    min-width: 32px;
+    height: 32px;
+    line-height: 30px;
+  }
+
+  .ant-drawer .ant-drawer-close {
+    width: 32px !important;
+    height: 32px !important;
   }
 }

@@ -45,7 +45,7 @@ export default function FindingDetail({
             <Tag>规则 {finding.rule_id}</Tag>
           ) : null}
         </Space>
-        <Typography.Title level={4} className="finding-detail__title">
+        <Typography.Title level={3} className="finding-detail__title">
           {finding.title}
         </Typography.Title>
       </div>
