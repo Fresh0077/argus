@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="frontend/src/assets/logo-mark.png" alt="ARGUS" width="96" />
+
 # ARGUS
 
 ### 智能代码安全分析与 HTTP 请求审计平台
