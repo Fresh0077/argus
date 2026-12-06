@@ -1,5 +1,5 @@
 import { ToolOutlined } from '@ant-design/icons';
-import { Button, Collapse, Descriptions, Space, Tag, Typography } from 'antd';
+import { Button, Collapse, Space, Tag, Typography } from 'antd';
 import {
   severityMeta,
   sourceMeta,
@@ -50,28 +50,24 @@ export default function FindingDetail({
         </Typography.Title>
       </div>
 
-      <Descriptions
-        size="small"
-        column={{ xs: 1, sm: 2 }}
-        items={[
-          {
-            key: 'location',
-            label: '位置',
-            children: formatLineRange(finding.line_start, finding.line_end),
-          },
-          {
-            key: 'type',
-            label: typeLabel,
-            children: vulnerabilityTypeLabel(finding.vulnerability_type),
-          },
-          { key: 'cwe', label: 'CWE', children: finding.cwe_id ?? '未标注' },
-          {
-            key: 'confidence',
-            label: '分析置信度',
-            children: formatConfidence(finding.confidence),
-          },
-        ]}
-      />
+      <dl className="finding-meta">
+        <div className="finding-meta__item">
+          <dt>位置</dt>
+          <dd>{formatLineRange(finding.line_start, finding.line_end)}</dd>
+        </div>
+        <div className="finding-meta__item">
+          <dt>{typeLabel}</dt>
+          <dd>{vulnerabilityTypeLabel(finding.vulnerability_type)}</dd>
+        </div>
+        <div className="finding-meta__item">
+          <dt>CWE</dt>
+          <dd>{finding.cwe_id ?? '未标注'}</dd>
+        </div>
+        <div className="finding-meta__item">
+          <dt>分析置信度</dt>
+          <dd>{formatConfidence(finding.confidence)}</dd>
+        </div>
+      </dl>
 
       <Collapse
         ghost

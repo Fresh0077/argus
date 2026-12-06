@@ -15,7 +15,10 @@ interface RequestAuditPanelProps {
   rawRequest: string;
   onRawRequestChange: (value: string) => void;
   canPreview: boolean;
-  loading: boolean;
+  /** 已生成过预览时，主操作让给“确认发送并审计”。 */
+  previewReady: boolean;
+  /** 当前正在执行的操作；只有预览阶段才在预览按钮上转圈。 */
+  loading: 'preview' | 'audit' | null;
   onPreview: () => void;
   onClear: () => void;
 }
@@ -29,10 +32,13 @@ export default function RequestAuditPanel({
   rawRequest,
   onRawRequestChange,
   canPreview,
+  previewReady,
   loading,
   onPreview,
   onClear,
 }: RequestAuditPanelProps) {
+  const busy = loading !== null;
+
   return (
     <Card className="panel-card" title="输入 HTTP 请求报文">
       <Space direction="vertical" size="middle" className="input-panel">
@@ -43,7 +49,7 @@ export default function RequestAuditPanel({
           placeholder={PLACEHOLDER}
           autoSize={{ minRows: 14, maxRows: 30 }}
           spellCheck={false}
-          disabled={loading}
+          disabled={busy}
           aria-label="原始 HTTP 请求报文"
         />
         <div className="input-panel__meta">
@@ -54,16 +60,16 @@ export default function RequestAuditPanel({
 
         <Space wrap>
           <Button
-            type="primary"
+            type={previewReady ? 'default' : 'primary'}
             size="large"
             icon={<EyeOutlined />}
             onClick={onPreview}
-            disabled={!canPreview || loading}
-            loading={loading}
+            disabled={!canPreview || busy}
+            loading={loading === 'preview'}
           >
             预览脱敏结果
           </Button>
-          <Button size="large" icon={<ClearOutlined />} onClick={onClear} disabled={loading}>
+          <Button size="large" icon={<ClearOutlined />} onClick={onClear} disabled={busy}>
             清空
           </Button>
         </Space>

@@ -184,7 +184,8 @@ export default function RequestAuditPage() {
           rawRequest={rawRequest}
           onRawRequestChange={handleRawRequestChange}
           canPreview={canPreview}
-          loading={loading !== null}
+          previewReady={response !== null}
+          loading={loading}
           onPreview={() => {
             void handlePreview();
           }}

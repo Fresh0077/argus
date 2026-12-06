@@ -28,6 +28,8 @@ createRoot(rootElement).render(
           colorBorderSecondary: color('--argus-border', '#e3e8ef'),
           colorText: color('--argus-ink', '#16202e'),
           colorTextSecondary: color('--argus-muted', '#5b6b7f'),
+          colorTextTertiary: color('--argus-muted-light', '#667085'),
+          colorTextQuaternary: color('--argus-muted-light', '#667085'),
           borderRadius: 8,
           fontSize: 14,
           fontFamily:
@@ -37,8 +39,8 @@ createRoot(rootElement).render(
           Card: {
             headerFontSize: 16,
             headerHeight: 56,
-            headerPadding: 20,
-            bodyPadding: 20,
+            headerPadding: 24,
+            bodyPadding: 24,
           },
           Button: {
             fontWeight: 500,
