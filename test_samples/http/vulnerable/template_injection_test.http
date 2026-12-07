@@ -1,0 +1,5 @@
+POST /render HTTP/1.1
+Host: example.com
+Content-Type: application/json
+
+{"template":"${7*7}"}

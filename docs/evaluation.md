@@ -15,23 +15,23 @@
 
 ## 2. 样例集构成
 
-代码样例共 **109 个**，覆盖 Python、JavaScript、TypeScript、PHP、Java、Go、Ruby、
+代码样例共 **139 个**，覆盖 Python、JavaScript、TypeScript、PHP、Java、Go、Ruby、
 HTML、Vue：
 
 | 类型 | 数量 | 说明 |
 |---|---:|---|
-| 风险样例（vulnerable） | 50 | 五类风险，含提示词注入与超长文件 |
-| 安全写法（secure） | 50 | 参数化、转义、白名单、受限反序列化等 |
-| 普通代码（benign） | 9 | 没有刻意展示安全问题的 Web 代码 |
+| 风险样例（vulnerable） | 61 | 五类风险，含提示词注入与超长文件 |
+| 安全写法（secure） | 66 | 参数化、转义、白名单、受限反序列化等 |
+| 普通代码（benign） | 12 | 没有刻意展示安全问题的 Web 代码 |
 
-其中 **16 对**成对样例：同一段代码只改一处，形成 safe / unsafe 对照。
+其中 **19 对**成对样例：同一段代码只改一处，形成 safe / unsafe 对照。
 
 数据划分为：
 
 | 划分 | 数量 | 用途 |
 |---|---:|---|
 | dev | 79 | 调提示词、看误报漏报 |
-| test | 30 | 提示词冻结后运行，用于最终报告 |
+| test | 60 | 提示词冻结后运行，用于最终报告 |
 
 test 集全部为后续新增样例，未参与前两轮提示词调整。
 
@@ -83,7 +83,7 @@ test 集全部为后续新增样例，未参与前两轮提示词调整。
 
 ## 6. 当前结果
 
-2026-12-06 使用本地配置的模型服务运行。
+2026-12-06 使用本地配置的模型服务运行；test 集于 2026-12-07 运行。
 
 ### dev（79 个，用于调提示词）
 
@@ -100,28 +100,32 @@ test 集全部为后续新增样例，未参与前两轮提示词调整。
 - `py-command-list-pair-secure`：模型指出 `ping` 参数可能存在选项注入；
 - `js-command-injection-vulnerable`：在命令注入样例上额外报了一条 XSS。
 
-### test（30 个，提示词冻结后运行）
+### test（60 个，提示词冻结后运行）
 
 | 指标 | 数值 |
-|---|---|
-| TP / FP / FN | 14 / 0 / 0 |
-| precision | 1.000 |
-| recall | 1.000 |
-| F1 | 1.000 |
+|---|---:|
+| TP / FP / FN | 24 / 2 / 1 |
+| precision | 0.923 |
+| recall | 0.960 |
+| F1 | 0.941 |
 
-按类别全部为 P=R=F1=1.000（SQL 注入 3、命令注入 3、XSS 3、动态执行 2、反序列化 3）。
+按类别：SQL 注入、命令注入均为 P=R=F1=1.000；XSS 与动态执行 P=0.833、R=1.000、F1=0.909；反序列化 P=1.000、R=0.800、F1=0.889。
 
-**过程说明：** test 第一次运行时出现 2 条误报，检查后发现是样例本身有歧义：
-硬编码 HMAC 密钥、以 HTML 返回 JSON 字符串。修正样例（改为从环境变量读取密钥、
-改为 `jsonify`/`res.json` 输出）并核对标签行号后重跑，得到上表结果。
-这是修正样例缺陷，不是针对模型输出调提示词。
+2 个样例出现错误（合计 1 条 FN + 2 条 FP）：
 
-**注意：** test 只有 30 个样例，满分不代表真实项目上的泛化能力；
+- `python-yaml-loader-test-vulnerable`：模型报告 `unsafe_dynamic_execution@10`，标签是 `unsafe_deserialization@10`。危险位置找对了，但类别归错，计 1 条 FN + 1 条 FP。
+- `ruby-marshal-test-vulnerable`：正确报告 `unsafe_deserialization`，但额外报告 `xss@6`（把 `inspect` 结果当作 HTML 响应），计 1 条 FP。
+
+**说明：** 这 2 个样例的错误已经定位到类别边界；test 集中其他类别的正例都被命中，
+没有漏报。`yaml.Loader` 类别归错和 `Marshal.load` 的额外 XSS 报告均保留，
+未为提升指标修改样例或提示词。
+
+**注意：** test 现有 60 个样例，仍不足以证明真实项目上的泛化能力；
 模型输出不可复现，换模型或换提示词都会变化。
 
 ## 7. 局限
 
-- 样例规模仍然有限：dev 33、test 46，单个样本对指标影响较大。
+- 样例规模仍然有限：代码 dev 79、test 60；HTTP dev 35、test 32。单个样本仍会影响指标。
 - 只覆盖五类风险；提示词注入、越权、业务逻辑漏洞等不在指标内。
 - LLM 结果不可复现，同一输入在不同时间可能得到不同结果。
 - 评估脚本不测试服务端实现，只测试“模型是否在正确行号报告正确类别”。
@@ -130,15 +134,15 @@ test 集全部为后续新增样例，未参与前两轮提示词调整。
 
 ## 8. HTTP 请求包审计评估
 
-`test_samples/http/` 是独立的请求报文样例集，共 **47 个**：
+`test_samples/http/` 是独立的请求报文样例集，共 **67 个**：
 
 | 类型 | 数量 |
 |---|---:|
-| 风险样例 | 32 |
-| 安全样例 | 6 |
-| 普通样例 | 9 |
+| 风险样例 | 44 |
+| 安全样例 | 8 |
+| 普通样例 | 15 |
 
-数据划分：dev 35、test 12；test 集为后续新增样例。
+数据划分：dev 35、test 32；test 集为后续新增样例。
 
 - 标签由 **类别 + 报文行号** 组成，例如 `{"vulnerability_type": "xss_payload", "line": 1}`。
 - 类别使用请求审计自己的词表：四类报文卫生信号、三类载荷形态与一个兜底类别。
@@ -155,7 +159,7 @@ test 集全部为后续新增样例，未参与前两轮提示词调整。
 .\.venv\Scripts\python.exe -m scripts.evaluate_http --split test --enable-llm
 ```
 
-### 当前结果（2026-12-06）
+### 当前结果（dev 2026-12-06 / test 2026-12-07）
 
 dev（35 个）：
 
@@ -168,17 +172,31 @@ dev（35 个）：
 
 唯一误报：合法 multipart 报文被判为 `content_type_mismatch`。
 
-test（12 个）：
+test（32 个）：
 
 | 指标 | 数值 |
-|---|---|
-| TP / FP / FN | 7 / 0 / 1 |
-| precision | 1.000 |
-| recall | 0.875 |
-| F1 | 0.933 |
+|---|---:|
+| TP / FP / FN | 18 / 3 / 2 |
+| precision | 0.857 |
+| recall | 0.900 |
+| F1 | 0.878 |
 
-唯一漏报：`http-content-type-form-json-test-vulnerable`。
-报文把表单编码的 body 声明为 JSON，模型没有报告 `content_type_mismatch`。
+按类别：URL 敏感信息、明文凭证、SQL/XSS/命令载荷均为 P=R=F1=1.000；CSRF 与可疑载荷 P=0.667、R=1.000、F1=0.800；Content-Type 不一致 P=0.000、R=0.000、F1=0.000。
+
+2 条漏报：
+
+- `http-content-type-form-json-test-vulnerable`：表单编码的 body 声明为 JSON，模型没有报告 `content_type_mismatch`；
+- `http-json-form-body-test-vulnerable`：同类问题，新增样例上仍未稳定报告。
+
+3 条误报：
+
+- `http-sqli-body-test-vulnerable`：在 SQL 注入载荷之外额外报告 `missing_csrf_token`；该样例本身没有 CSRF 令牌，属于样例未隔离其他类别；
+- `http-multipart-correct-test-benign`：合法 multipart 报文被判为 `content_type_mismatch`；
+- `http-command-normal-test-benign`：普通 `127.0.0.1` 主机参数被判为 `suspicious_payload_pattern`。
+
+**说明：** 两条 Content-Type 漏报都是“声明 JSON、实际表单编码”；3 条误报分别来自
+CSRF 弱信号、合法 multipart 判断和普通主机参数。这些错误均保留，未为提升指标
+修改样例或提示词。
 
 `--enable-llm` 会把脱敏后的样例发送到所配置的服务商；未启用或配置缺失时
 脚本只报告原因，不计算指标。

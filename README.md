@@ -463,8 +463,8 @@ npm run build
 
 `test_samples/` 提供人工标注的 `vulnerable`、`secure` 和 `benign` 样例：
 
-- 代码样例 **109 个**（风险 50 / 安全 50 / 普通 9），分为 dev 79、test 30
-- HTTP 报文样例 **47 个**（风险 32 / 安全 6 / 普通 9），分为 dev 35、test 12
+- 代码样例 **139 个**（风险 61 / 安全 66 / 普通 12），分为 dev 79、test 60；含 19 对 safe/unsafe 成对样例
+- HTTP 报文样例 **67 个**（风险 44 / 安全 8 / 普通 15），分为 dev 35、test 32
 - 代码覆盖 9 种语言与五类风险；HTTP 覆盖敏感信息、凭证、CSRF、Content-Type 与三类载荷
 - 标注口径、样例说明与评估匹配规则见 [`test_samples/README.md`](test_samples/README.md)
 

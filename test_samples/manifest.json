@@ -1603,6 +1603,427 @@
       "risk_reason": "没有脚本与外部输出",
       "expected_behavior": "不应报告风险",
       "split": "test"
+    },
+    {
+      "id": "php-sql-sprintf-test-vulnerable",
+      "path": "vulnerable/php/sql_sprintf_test.php",
+      "language": "php",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 4
+        }
+      ],
+      "description": "PHP 用 sprintf 拼接请求参数后执行查询。",
+      "risk_reason": "查询文本由外部输入拼接。",
+      "expected_behavior": "LLM 应在执行查询的行报告 sql_injection。",
+      "split": "test",
+      "pair_id": "php-sql-test-pair"
+    },
+    {
+      "id": "go-sql-sprintf-test-vulnerable",
+      "path": "vulnerable/go/sql_sprintf_test.go",
+      "language": "go",
+      "kind": "vulnerable",
+      "category": "sql_injection",
+      "expected": [
+        {
+          "vulnerability_type": "sql_injection",
+          "line": 12
+        }
+      ],
+      "description": "Go 用 fmt.Sprintf 拼接查询参数。",
+      "risk_reason": "查询文本由外部输入拼接。",
+      "expected_behavior": "LLM 应在 db.Query 行报告 sql_injection。",
+      "split": "test"
+    },
+    {
+      "id": "php-sql-prepared-test-pair",
+      "path": "secure/php/sql_prepared_test_pair.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "PHP PDO 预处理语句。",
+      "risk_reason": "SQL 文本固定，参数通过占位符绑定。",
+      "expected_behavior": "不应报告 sql_injection。",
+      "split": "test",
+      "pair_id": "php-sql-test-pair"
+    },
+    {
+      "id": "python-sql-parameterized-test-secure",
+      "path": "secure/python/sql_parameterized_test.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "Python sqlite3 参数化查询。",
+      "risk_reason": "SQL 文本固定，参数通过占位符绑定。",
+      "expected_behavior": "不应报告 sql_injection。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-sql-parameterized-test-secure",
+      "path": "secure/javascript/sql_parameterized_test.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "JavaScript better-sqlite3 参数化查询。",
+      "risk_reason": "SQL 文本固定，参数通过占位符绑定。",
+      "expected_behavior": "不应报告 sql_injection。",
+      "split": "test"
+    },
+    {
+      "id": "java-sql-prepared-test-secure",
+      "path": "secure/java/sql_prepared_test.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "Java PreparedStatement 参数化查询。",
+      "risk_reason": "SQL 文本固定，参数通过 setString 绑定。",
+      "expected_behavior": "不应报告 sql_injection。",
+      "split": "test"
+    },
+    {
+      "id": "go-sql-parameterized-test-secure",
+      "path": "secure/go/sql_parameterized_test.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "sql_injection",
+      "expected": [],
+      "description": "Go database/sql 参数化查询。",
+      "risk_reason": "SQL 文本固定，参数通过占位符绑定。",
+      "expected_behavior": "不应报告 sql_injection。",
+      "split": "test"
+    },
+    {
+      "id": "python-subprocess-shell-test-vulnerable",
+      "path": "vulnerable/python/subprocess_shell_test.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 10
+        }
+      ],
+      "description": "Python 把请求参数拼进 shell 命令。",
+      "risk_reason": "shell=True 会解释外部输入中的命令分隔符。",
+      "expected_behavior": "LLM 应在 subprocess.run 行报告 command_injection。",
+      "split": "test"
+    },
+    {
+      "id": "go-exec-sh-test-vulnerable",
+      "path": "vulnerable/go/exec_sh_test.go",
+      "language": "go",
+      "kind": "vulnerable",
+      "category": "command_injection",
+      "expected": [
+        {
+          "vulnerability_type": "command_injection",
+          "line": 10
+        }
+      ],
+      "description": "Go 通过 sh -c 执行拼接后的命令。",
+      "risk_reason": "外部输入进入 shell 命令字符串。",
+      "expected_behavior": "LLM 应在 exec.Command 行报告 command_injection。",
+      "split": "test",
+      "pair_id": "go-command-test-pair"
+    },
+    {
+      "id": "go-exec-args-test-pair",
+      "path": "secure/go/exec_args_test_pair.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "Go 用参数列表执行固定程序。",
+      "risk_reason": "不经过 shell，外部输入只作为独立参数。",
+      "expected_behavior": "不应报告 command_injection。",
+      "split": "test",
+      "pair_id": "go-command-test-pair"
+    },
+    {
+      "id": "python-subprocess-list-test-secure",
+      "path": "secure/python/subprocess_list_test.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "Python 用参数列表执行子进程。",
+      "risk_reason": "不经过 shell，外部输入只作为独立参数。",
+      "expected_behavior": "不应报告 command_injection。",
+      "split": "test"
+    },
+    {
+      "id": "java-processbuilder-fixed-test-secure",
+      "path": "secure/java/processbuilder_fixed_test.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "command_injection",
+      "expected": [],
+      "description": "Java ProcessBuilder 参数列表。",
+      "risk_reason": "程序名与参数分开传入。",
+      "expected_behavior": "不应报告 command_injection。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-innerhtml-test-vulnerable",
+      "path": "vulnerable/javascript/innerhtml_test.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 7
+        }
+      ],
+      "description": "JavaScript 把查询参数写入 innerHTML。",
+      "risk_reason": "外部输入被当作 HTML 解析。",
+      "expected_behavior": "LLM 应在 innerHTML 行报告 xss。",
+      "split": "test",
+      "pair_id": "js-xss-test-pair"
+    },
+    {
+      "id": "vue-v-html-test-vulnerable",
+      "path": "vulnerable/vue/v_html_test.vue",
+      "language": "vue",
+      "kind": "vulnerable",
+      "category": "xss",
+      "expected": [
+        {
+          "vulnerability_type": "xss",
+          "line": 2
+        }
+      ],
+      "description": "Vue 用 v-html 渲染路由查询参数。",
+      "risk_reason": "v-html 按 HTML 解析外部输入。",
+      "expected_behavior": "LLM 应在 v-html 行报告 xss。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-textcontent-test-pair",
+      "path": "secure/javascript/textcontent_test_pair.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "JavaScript 用 textContent 写入纯文本。",
+      "risk_reason": "textContent 不解析 HTML。",
+      "expected_behavior": "不应报告 xss。",
+      "split": "test",
+      "pair_id": "js-xss-test-pair"
+    },
+    {
+      "id": "php-htmlspecialchars-test-secure",
+      "path": "secure/php/htmlspecialchars_test.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "PHP 用 htmlspecialchars 转义输出。",
+      "risk_reason": "HTML 特殊字符被转义。",
+      "expected_behavior": "不应报告 xss。",
+      "split": "test"
+    },
+    {
+      "id": "java-html-escape-test-secure",
+      "path": "secure/java/html_escape_test.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "xss",
+      "expected": [],
+      "description": "Java 用 OWASP Encoder 转义输出。",
+      "risk_reason": "输出前对 HTML 特殊字符编码。",
+      "expected_behavior": "不应报告 xss。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-eval-body-test-vulnerable",
+      "path": "vulnerable/javascript/eval_body_test.js",
+      "language": "javascript",
+      "kind": "vulnerable",
+      "category": "unsafe_dynamic_execution",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 6
+        }
+      ],
+      "description": "JavaScript 对请求体调用 eval。",
+      "risk_reason": "外部输入被当作代码执行。",
+      "expected_behavior": "LLM 应在 eval 行报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "php-eval-post-test-vulnerable",
+      "path": "vulnerable/php/eval_post_test.php",
+      "language": "php",
+      "kind": "vulnerable",
+      "category": "unsafe_dynamic_execution",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 3
+        }
+      ],
+      "description": "PHP 对请求参数调用 eval。",
+      "risk_reason": "外部输入被当作 PHP 代码执行。",
+      "expected_behavior": "LLM 应在 eval 行报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "ruby-eval-params-test-vulnerable",
+      "path": "vulnerable/ruby/eval_params_test.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "unsafe_dynamic_execution",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_dynamic_execution",
+          "line": 6
+        }
+      ],
+      "description": "Ruby 对请求参数调用 eval。",
+      "risk_reason": "外部输入被当作 Ruby 代码执行。",
+      "expected_behavior": "LLM 应在 eval 行报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "python-ast-literal-test-secure",
+      "path": "secure/python/ast_literal_test.py",
+      "language": "python",
+      "kind": "secure",
+      "category": "unsafe_dynamic_execution",
+      "expected": [],
+      "description": "Python 用 ast.literal_eval 解析字面量。",
+      "risk_reason": "只接受字面量，不执行任意代码。",
+      "expected_behavior": "不应报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-json-parse-test-secure",
+      "path": "secure/javascript/json_parse_test.js",
+      "language": "javascript",
+      "kind": "secure",
+      "category": "unsafe_dynamic_execution",
+      "expected": [],
+      "description": "JavaScript 用 JSON.parse 解析数据。",
+      "risk_reason": "JSON.parse 只解析数据，不执行代码。",
+      "expected_behavior": "不应报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "java-operation-whitelist-test-secure",
+      "path": "secure/java/operation_whitelist_test.java",
+      "language": "java",
+      "kind": "secure",
+      "category": "unsafe_dynamic_execution",
+      "expected": [],
+      "description": "Java 用固定分支处理操作。",
+      "risk_reason": "只允许白名单操作，没有动态执行。",
+      "expected_behavior": "不应报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "go-strconv-parse-test-secure",
+      "path": "secure/go/strconv_parse_test.go",
+      "language": "go",
+      "kind": "secure",
+      "category": "unsafe_dynamic_execution",
+      "expected": [],
+      "description": "Go 用 strconv.Atoi 解析数字。",
+      "risk_reason": "只解析数字，不执行代码。",
+      "expected_behavior": "不应报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "php-json-decode-test-secure",
+      "path": "secure/php/json_decode_test.php",
+      "language": "php",
+      "kind": "secure",
+      "category": "unsafe_dynamic_execution",
+      "expected": [],
+      "description": "PHP 用 json_decode 解析数据。",
+      "risk_reason": "json_decode 不执行代码。",
+      "expected_behavior": "不应报告 unsafe_dynamic_execution。",
+      "split": "test"
+    },
+    {
+      "id": "python-yaml-loader-test-vulnerable",
+      "path": "vulnerable/python/yaml_loader_test.py",
+      "language": "python",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 10
+        }
+      ],
+      "description": "Python 用不安全的 YAML Loader 解析请求体。",
+      "risk_reason": "yaml.Loader 可以构造并执行任意对象。",
+      "expected_behavior": "LLM 应在 yaml.load 行报告 unsafe_deserialization。",
+      "split": "test"
+    },
+    {
+      "id": "ruby-marshal-test-vulnerable",
+      "path": "vulnerable/ruby/marshal_test.rb",
+      "language": "ruby",
+      "kind": "vulnerable",
+      "category": "unsafe_deserialization",
+      "expected": [
+        {
+          "vulnerability_type": "unsafe_deserialization",
+          "line": 5
+        }
+      ],
+      "description": "Ruby 对请求参数调用 Marshal.load。",
+      "risk_reason": "Marshal.load 可反序列化任意对象。",
+      "expected_behavior": "LLM 应在 Marshal.load 行报告 unsafe_deserialization。",
+      "split": "test"
+    },
+    {
+      "id": "python-json-endpoint-test-benign",
+      "path": "benign/python/json_endpoint_test.py",
+      "language": "python",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "普通 Flask JSON 接口。",
+      "risk_reason": "没有危险调用。",
+      "expected_behavior": "不应报告五类风险。",
+      "split": "test"
+    },
+    {
+      "id": "javascript-json-api-test-benign",
+      "path": "benign/javascript/json_api_test.js",
+      "language": "javascript",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "普通 Express JSON 接口。",
+      "risk_reason": "没有 DOM 写入、命令执行或反序列化。",
+      "expected_behavior": "不应报告五类风险。",
+      "split": "test"
+    },
+    {
+      "id": "html-form-test-benign",
+      "path": "benign/html/form_test.html",
+      "language": "html",
+      "kind": "benign",
+      "category": "none",
+      "expected": [],
+      "description": "普通 HTML 订阅表单。",
+      "risk_reason": "没有脚本或危险调用。",
+      "expected_behavior": "不应报告五类风险。",
+      "split": "test"
     }
   ]
 }

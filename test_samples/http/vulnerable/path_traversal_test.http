@@ -1,0 +1,2 @@
+GET /files?name=..%2F..%2Fetc%2Fpasswd HTTP/1.1
+Host: example.com

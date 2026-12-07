@@ -1,0 +1,7 @@
+POST /profile/update HTTP/1.1
+Host: example.com
+Cookie: session=demo-session-test
+X-CSRF-Token: demo-csrf-test
+Content-Type: application/x-www-form-urlencoded
+
+nickname=alice

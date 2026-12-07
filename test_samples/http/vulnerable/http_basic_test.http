@@ -1,0 +1,3 @@
+GET http://api.example.com/me HTTP/1.1
+Host: api.example.com
+Authorization: Basic ZGVtbzp0ZXN0
