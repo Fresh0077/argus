@@ -104,10 +104,6 @@ logs/
 tmp/
 temp/
 
-# Semgrep 本地缓存与遥测
-.semgrep/
-.semgrep_logs/
-
 # ---------- 报告导出产物（阶段 17）----------
 reports/
 exports/
